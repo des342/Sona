@@ -1,0 +1,280 @@
+// Sona Native — домашняя страница. Все карточки используют модели аккаунта.
+import { Theme } from "theme.slint";
+import { Icons, Icon, Cover, ScrollBar, Shimmer, NavCircle, BarButton } from "widgets.slint";
+import { App } from "state.slint";
+import { Page, WheelEntry } from "models.slint";
+import { TrackRow } from "rows.slint";
+import { VibeMenu, WaveTune } from "wave.slint";
+
+component Hero inherits Rectangle {
+    property <length> pad: clamp(self.width * 0.045, 19px, 44px);
+    property <bool> live: App.is-wave && App.playing;
+    property <bool> seed: App.wave-context && App.is-wave;
+    property <bool> compact: self.width < 550px;
+    property <length> button-h: self.height < 230px ? 38px : 45px;
+    border-radius: Theme.radius-size-xl;
+    clip: true;
+    property <bool> through: Theme.wallpaper-active && Theme.home-picture.width == 0;
+    background: through ? transparent : #070709;
+    border-width: through ? 1px : 0px; border-color: #ffffff22;
+    if Theme.home-picture.width > 0: Image {
+        source: Theme.home-picture; x: 0px; y: 0px;
+        width: parent.width; height: parent.height; image-fit: cover;
+    }
+    if Theme.home-picture.width == 0 && !root.through: Rectangle {
+        background: @linear-gradient(105deg, Theme.base 0%,Theme.haze 100%);
+        for i in 42: Path {
+            x: parent.width * 0.30; y: parent.height * (0.03 + i * 0.008);
+            width: parent.width * 0.76; height: parent.height * 0.82;
+            viewbox-width: 500; viewbox-height: 240;
+            commands: "M0 173C152 300 170 -107 320 89S403 91 530 8";
+            stroke: Theme.highlight.with-alpha((42 - i) / 55); stroke-width: 1.4px;
+        }
+    }
+    Rectangle {background: root.through ? @linear-gradient(90deg,#09080b88 0%,#09080b00 75%) : @linear-gradient(90deg, #09080bed 0%,#09080b8a 37%,#09080b00 77%);}
+    Rectangle {background: @linear-gradient(0deg,#07070bbb 0%,#0b070900 36%);}
+    Rectangle {
+        x: root.pad; y: parent.height * 0.16; height: 20px; width: 260px;
+        for i in 3: Rectangle {
+            x: i * 6px; width: 3px; height: i == 1 ? 18px : 12px;
+            transform-rotation: 21deg; background: Theme.highlight;
+        }
+        Rectangle {x: 31px; width: 61px; height: 1px; background: Theme.highlight.with-alpha(0.7);}
+    }
+    Text {
+        x: root.pad - 2px; y: root.height * 0.29; height: root.height * 0.24;
+        text: "Моя волна"; vertical-alignment: center; font-weight: 800; letter-spacing: -1px;
+        font-size: min(root.width * 0.078, root.height * 0.21, 76px);
+        color: #fff;
+    }
+    Text {
+        x: root.pad; y: root.height * 0.56; width: parent.width * 0.50; height: 20px;
+        text: root.seed && App.source-title != "" ? App.source-title : "Персональное радио";
+        color: #c5c2c7; font-size: root.compact ? 13px : 15px; overflow: elide;
+    }
+    listen := Rectangle {
+        x: root.pad; y: parent.height * 0.86 - self.height * 0.72;
+        width: root.compact ? 119px : 145px; height: root.button-h;
+        border-radius: Theme.radius-size-l;
+        background: play.pressed ? Theme.highlight.darker(0.13) : play.has-hover ? Theme.highlight.brighter(0.15) : Theme.highlight;
+        Path {
+            x: parent.width * 0.15; width: 17px; height: 17px; viewbox-width: 20; viewbox-height: 20;
+            fill: Theme.on-accent; commands: root.live ? "M3 2H8V18H3ZM12 2H17V18H12Z" : "M4 1L19 10L4 19Z";
+        }
+        Text {x: 40px; width: parent.width - 50px; horizontal-alignment: center; font-size: 15px; font-weight: 700; text: root.live ? "Пауза" : "Слушать"; color: Theme.on-accent;}
+        play := TouchArea {mouse-cursor: pointer; clicked => {if App.is-wave {App.play-pause();} else {App.reset-wave();}}}
+    }
+    tune := Rectangle {
+        x: listen.x + listen.width + 10px; y: listen.y; height: root.button-h;
+        width: root.compact ? root.button-h : 135px;
+        border-radius: Theme.radius-size-l; border-width: 1px; border-color: #ffffff30;
+        background: hit.has-hover ? #3c393eee : #201f22d9;
+        Image {x: root.compact ? (parent.width - self.width)/2 : 15px; width: 18px; height: 18px; source: @image-url("../icons/tune.svg"); colorize: #f5f4f6;}
+        if !root.compact: Text {x: 41px; font-size: 14px; font-weight: 600; color: white; text: "Настроить";}
+        hit := TouchArea {mouse-cursor: pointer; clicked => {App.open-wave-settings();}}
+    }
+    if root.seed: Rectangle {
+        x: tune.x + tune.width + 9px; y: listen.y; width: root.button-h; height: root.button-h;
+        border-radius: Theme.radius-size-l; border-width: 1px; border-color: #ffffff30;
+        background: reset.has-hover ? #39353ada : #141316dd;
+        Icon {size: 20px; source: Icons.close-small; colorize: #fff;}
+        reset := TouchArea {mouse-cursor: pointer; clicked => {App.reset-wave();}}
+    }
+    if root.seed && App.wave-menu: Rectangle {
+        x: root.width - 54px; y: root.height - 54px; width: 38px; height: 38px;
+        border-radius: Theme.radius-size-m; background: #111116df;
+        Icon {size: 20px; source: Icons.more; colorize: #fff;}
+        TouchArea {mouse-cursor: pointer; clicked => {App.wave-menu-open = true;}}
+    }
+    Rectangle {background: transparent; border-width: 1px; border-color: #ffffff20; border-radius: Theme.radius-size-xl;}
+}
+
+component Record inherits Rectangle {
+    property <length> side: min(self.width * 0.54, self.height - 109px, 250px);
+    property <bool> on: App.has-track;
+    property <length> cx: (self.width - side * 1.33)/2;
+    border-radius: Theme.radius-size-xl; clip: true;
+    background: Theme.wallpaper-active ? Theme.panel : @linear-gradient(124deg, Theme.haze.darker(0.34) 0%, Theme.surface 68%);
+    Rectangle { x: 0px; y: 0px; height: parent.height; background: @linear-gradient(0deg, #101015d9 0%, #10101500 65%);}
+    Text {
+        x: 19px; y: 13px; height: 16px; text: !root.on ? "ПЛЕЕР" : App.playing ? "СЕЙЧАС ИГРАЕТ" : "НА ПАУЗЕ";
+        font-weight: 600; letter-spacing: 1.4px; font-size: 11px; color: #dfdce2;
+    }
+    if root.on: BarButton {
+        x: parent.width - 43px; y: 5px;
+        icon: Icons.fullscreen; icon-size: 20px;
+        clicked => { App.open-fullscreen(0); }
+    }
+    sleeve := Rectangle {
+        x: root.cx; y: (parent.height - root.side - 23px) / 2;
+        width: root.side * 1.33; height: root.side;
+        Rectangle {
+            x: parent.width - self.width; width: root.side * 0.97; height: self.width;
+            border-radius: self.width / 2;
+            background: @linear-gradient(120deg, #07070b 12%,#37373f 38%,#0b0b0e 48%,#050506 53%,#40404a 68%,#0c0c10 86%);
+            border-width: 1px; border-color: #5b565f;
+            for k in 13: Rectangle {
+                width: parent.width * (0.94 - k * 0.042); height: self.width; border-radius: self.width / 2;
+                border-width: 1px; border-color: #00000075;
+            }
+            Rectangle {
+                width: parent.width * 0.37; height: self.width; border-radius: self.width / 2; background: Theme.highlight;
+                Rectangle {width: 7px; height: 7px; border-radius: 4px; background: #111115;}
+            }
+        }
+        Rectangle {
+            x: 0px; width: root.side; height: self.width; background: #17171b;
+            border-radius: Theme.radius-size-s;
+            drop-shadow-blur: 16px; drop-shadow-color: #00000099; drop-shadow-offset-y: 5px;
+            if root.on || Theme.welcome-picture.width > 0: Cover {
+                source: root.on ? App.cover : Theme.welcome-picture;
+                radius: Theme.radius-size-s; width: parent.width; height: parent.height;
+            }
+            if !root.on && Theme.welcome-picture.width == 0: Icon {
+                source: Icons.note; colorize: Theme.highlight; size: root.side * 0.4;
+            }
+        }
+        TouchArea {mouse-cursor: pointer; clicked => {if root.on {App.open-current-album();} else {App.navigate(Page.search);}}}
+    }
+    Text {
+        x: 18px; y: parent.height - 57px; width: parent.width - 70px; height: 23px;
+        overflow: elide; font-size: 17px; font-weight: 700; color: #fafafa;
+        text: root.on ? App.title : "Что послушаем?";
+        TouchArea {mouse-cursor: pointer; clicked => {if root.on {App.open-current-album();} else {App.navigate(Page.search);}}}
+    }
+    Text {
+        x: 18px; y: parent.height - 32px; width: parent.width - 70px; height: 18px;
+        overflow: elide; font-size: 13px; color: #bbb8c0;
+        text: root.on ? App.artists : "Выбрать трек в поиске";
+        TouchArea {mouse-cursor: pointer; clicked => {if root.on {App.open-current-artists(self.absolute-position.x,self.absolute-position.y);} else {App.navigate(Page.search);}}}
+    }
+    if root.on: BarButton {
+        x: parent.width - 48px; y: parent.height - 49px; icon: Icons.more; icon-size: 22px;
+        clicked => { App.open-vibe-menu(self.absolute-position.x + 14px, self.absolute-position.y); }
+    }
+    Rectangle {border-width: 1px; border-color: #ffffff14; border-radius: Theme.radius-size-xl;}
+}
+
+component Station inherits Rectangle {
+    in property <WheelEntry> item;
+    in property <int> idx;
+    property <length> side: min(58px, self.height - 14px);
+    border-radius: Theme.radius-size-l;
+    background: @linear-gradient(114deg, Theme.panel 0%, Theme.tile.mix(Theme.emph, hit.has-hover ? 0.55 : 0.79).with-alpha(Theme.wallpaper-active ? 0.65 : 1.0) 100%);
+    border-width: 1px; border-color: hit.has-hover ? Theme.emph.with-alpha(0.53) : Theme.line;
+    Cover {
+        x: 10px; width: root.side; height: root.side;
+        radius: Theme.radius-size-m; round: false; background: transparent; source: item.cover;
+    }
+    Text {
+        x: root.side + 22px; width: parent.width - self.x - 12px;
+        y: (root.height - self.height)/2 - (desc.visible ? 10px : 0px);
+        font-size: parent.width > 330px ? 16px : 14px; font-weight: 600; color: item.control-accent ? Theme.emph : Theme.ink;
+        text: item.name; overflow: elide; wrap: word-wrap; max-height: desc.visible ? 21px : 39px;
+    }
+    desc := Text {
+        x: root.side + 22px; y: root.height / 2 + 2px; width: parent.width - self.x - 12px;
+        visible: item.description != ""; font-size: 12px; color: Theme.dim; text: item.description; overflow: elide;
+    }
+    if hit.has-hover: Rectangle {
+        x: 10px; width: root.side; height: root.side; border-radius: Theme.radius-size-m; background: #0a0a0aa1;
+        Icon {source: Icons.play-filled; size: 29px; colorize: #fff;}
+    }
+    hit := TouchArea {mouse-cursor: pointer; clicked => {App.play-wheel(root.idx);}}
+}
+
+component Mixes inherits Rectangle {
+    property <int> cols: self.width > 1040px ? 3 : 2;
+    property <int> rows: clamp(floor((self.height - 42px) / 73px), 2, 6);
+    property <int> count: rows * cols;
+    property <length> h: min(94px,(self.height - 50px - (rows - 1) * 10px) / rows);
+    property <length> w: (self.width - (cols - 1) * 12px) / cols;
+    property <int> total: App.wheel.length;
+    property <int> step;
+    property <int> pages: max(1, ceil(total / count));
+    property <int> first: min(step,pages - 1) * count;
+    changed total => {self.step = 0;}
+    changed pages => {self.step = 0;}
+    Text {x: 0px; y: 0px; height: 34px; vertical-alignment: center; text: "Миксы для вас"; font-weight: 700; font-size: 23px; color: Theme.ink;}
+    if pages > 1: HorizontalLayout {
+        x: parent.width - 76px; y: 1px; width: 76px; height: 32px; spacing: 10px;
+        NavCircle {icon: Icons.arrow-left-small; clicked => {root.step = mod(root.step + root.pages - 1,root.pages);}}
+        NavCircle {icon: Icons.arrow-right-small; clicked => {root.step = mod(root.step + 1,root.pages);}}
+    }
+    if total == 0: Rectangle {
+        y: 50px; height: parent.height - 50px; border-radius: Theme.radius-size-l; background: Theme.panel;
+        Text {text: "Открыть рекомендации"; color: Theme.emph; font-size: 15px; font-weight: 600;}
+        TouchArea {mouse-cursor: pointer; clicked => {App.navigate(Page.trends);}}
+    }
+    if total > 0: TouchArea {
+        x: 0px; y: 50px; width: parent.width; height: root.height - 50px;
+        property <length> scroll;
+        scroll-event(e) => {
+            if root.pages <= 1 {return reject;}
+            scroll += e.delta-y;
+            if abs(scroll) >= 55px {
+                root.step = mod(root.step + root.pages + (scroll > 0px ? -1 : 1), root.pages);
+                scroll = 0px;
+            }
+            accept
+        }
+        for i in min(root.count, max(0,root.total - root.first)): Station {
+            x: mod(i,root.cols) * (root.w + 12px); y: floor(i / root.cols) * (root.h + 10px);
+            width: root.w; height: root.h;
+            idx: root.first + i; item: App.wheel[self.idx];
+        }
+    }
+}
+
+component Likes inherits Rectangle {
+    Text {x: 0px; y: 0px; height: 34px; vertical-alignment: center; text: "Мне нравится"; font-size: root.width > 320px ? 23px : 20px; font-weight: 700; color: Theme.ink;}
+    Rectangle {
+        x: parent.width - 58px; y: 2px; height: 32px; width: 58px; border-radius: Theme.radius-size-m;
+        background: more.has-hover ? Theme.line : transparent;
+        Text {x: 8px; text: "Все"; font-size: 14px; font-weight: 600; color: Theme.emph;}
+        Icon {x: 33px; size: 17px; source: Icons.arrow-right-small; colorize: Theme.emph;}
+        more := TouchArea {mouse-cursor: pointer; clicked => {App.open-likes();}}
+    }
+    box := Rectangle {
+        x: 0px; y: 50px; width: parent.width; height: parent.height - 50px;
+        background: Theme.panel; border-radius: Theme.radius-size-l; border-width: 1px; border-color: Theme.line;
+        if App.coll-loading && App.likes-preview.length == 0: Rectangle {
+            clip: true;
+            for n in 5: Shimmer {x: 15px; y: 14px + n*56px; width: parent.width - 30px; height: 42px; border-radius: Theme.radius-size-s;}
+        }
+        if !App.coll-loading && App.likes-preview.length == 0: Rectangle {
+            Text {text: "Открыть коллекцию"; color: Theme.emph; font-weight: 600; font-size: 15px;}
+            TouchArea {mouse-cursor: pointer; clicked => {App.navigate(Page.collection);}}
+        }
+        list := Flickable {
+            x: 6px; y: 6px; width: parent.width - 13px; height: parent.height - 12px;
+            mouse-drag-pan-enabled: false; content-height: App.likes-preview.length * 56px;
+            for song[i] in App.likes-preview: TrackRow {
+                x: 0px; y: i * 56px; width: list.width; item: song; block: "likes-preview";
+                index: i; current: App.likes-current == i;
+                play => {if App.likes-current == i {App.play-pause();} else {App.play-likes-preview(i);}}
+                like => {App.like-preview(i);}
+            }
+        }
+        if list.content-height > list.height: ScrollBar {
+            remember: false; y: 7px; height: list.height; content-y <=> list.content-y;
+            content-height: list.content-height;
+        }
+    }
+}
+
+export component Dashboard inherits Rectangle {
+    property <length> gap: clamp(root.width * 0.021, 16px, 32px);
+    property <length> right-w: clamp(root.width * 0.34, 291px, 560px);
+    property <length> left-w: root.width - right-w - gap;
+    property <length> upper: clamp(min(self.height * 0.465, left-w * 0.45), 199px, 440px);
+    property <length> lower: upper + clamp(self.height * 0.04,18px,32px);
+    Hero {x: 0px; y: 0px; width: root.left-w; height: root.upper;}
+    Record {x: root.left-w + root.gap; y: 0px; width: root.right-w; height: root.upper;}
+    Mixes {x: 0px; y: root.lower; width: root.left-w; height: parent.height - self.y;}
+    Likes {x: root.left-w + root.gap; y: root.lower; width: root.right-w; height: parent.height - self.y;}
+    if App.wave-menu-open && App.wave-menu: TouchArea {clicked => {App.wave-menu-open = false;}}
+    if App.wave-menu-open && App.wave-menu: VibeMenu {x: root.left-w - self.width - 15px; y: root.upper - 12px;}
+    if App.wave-settings-open: TouchArea {clicked => {App.wave-settings-open = false;}}
+    if App.wave-settings-open: WaveTune {x: min(root.left-w - self.width / 2,root.width - self.width - 12px); y: 10px; limit: parent.height - 22px;}
+}

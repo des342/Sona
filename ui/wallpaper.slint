@@ -1,0 +1,13 @@
+// Один неподвижный слой под интерфейсом. Текст, обложки и кнопки рисуются поверх.
+import { Theme } from "theme.slint";
+
+export component Wallpaper inherits Rectangle {
+    x: 0px; y: 0px;
+    background: Theme.base;
+    Image {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        source: Theme.wallpaper;
+        image-fit: cover;
+    }
+    Rectangle {background: Theme.wallpaper-shade;}
+}

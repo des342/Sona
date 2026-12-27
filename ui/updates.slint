@@ -1,0 +1,124 @@
+import { App } from "state.slint";
+import { Theme } from "theme.slint";
+import { Label, Field, Toggle, Icon, Icons } from "widgets.slint";
+
+component UpdateButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> active: true;
+    callback clicked;
+    height: 38px; border-radius: 9px;
+    background: primary ? Theme.highlight : Theme.ink.with-alpha(hit.has-hover ? 0.13 : 0.065);
+    opacity: !active ? 0.45 : hit.pressed ? 0.75 : primary && hit.has-hover ? 0.9 : 1;
+    Label {
+        text: root.text; color: root.primary ? Theme.on-accent : Theme.ink;
+        font-size: 14px; font-weight: 650;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    hit := TouchArea { enabled: root.active; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Dismiss inherits Rectangle {
+    callback clicked;
+    height: 32px; width: 32px; border-radius: 16px;
+    background: Theme.ink.with-alpha(hit.has-hover ? 0.14 : 0.065);
+    Icon { source: Icons.close-small; size: 20px; colorize: Theme.ink; }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component UpdateBanner inherits Rectangle {
+    width: 402px; height: 54px; border-radius: 14px;
+    border-width: 1px; border-color: Theme.outline-color-primary-disabled;
+    background: Theme.background-color-primary-enabled-popover;
+    drop-shadow-blur: 16px; drop-shadow-color: #00000055;
+    TouchArea {}
+    Rectangle { x: 14px; width: 7px; height: 7px; border-radius: 4px; background: Theme.highlight; }
+    Label {
+        x: 32px; width: 194px; text: "Доступна Sona " + App.update-version;
+        color: Theme.ink; font-size: 15px; font-weight: 650; vertical-alignment: center; overflow: elide;
+    }
+    UpdateButton { x: 227px; width: 120px; height: 34px; primary: true; text: "Подробнее"; clicked => { App.update-open = true; } }
+    Dismiss { x: parent.width - 42px; clicked => { App.update-alert = false; } }
+}
+
+export component UpdateDialog inherits Rectangle {
+    property <bool> locked: App.update-busy || App.update-checking;
+    property <bool> configured: App.update-source != "";
+    property <bool> changed-source: !App.update-pinned && App.update-entry != App.update-source;
+    property <bool> available: App.update-version != "" && !changed-source;
+    width: 600px; height: 428px;
+    border-radius: 18px; border-width: 1px; border-color: Theme.outline-color-primary-disabled;
+    background: Theme.background-color-primary-enabled-popover;
+    TouchArea {}
+    Label {
+        x: 24px; y: 20px; height: 32px; text: "Обновления Sona";
+        font-size: 23px; font-weight: 750; color: Theme.ink;
+    }
+    Dismiss { x: root.width - 52px; y: 18px; clicked => { App.update-open = false; } }
+    Rectangle {
+        x: 24px; y: 70px; width: parent.width - 48px; height: 100px;
+        border-radius: 12px; background: Theme.ink.with-alpha(0.045);
+        Rectangle { x: 0; y: 17px; width: 3px; height: 24px; border-radius: 2px; background: Theme.highlight; }
+        Label {
+            x: 17px; y: 14px; height: 27px; width: parent.width - 34px;
+            font-size: 18px; font-weight: 700; color: Theme.ink;
+            text: root.available ? "Sona " + App.version + "   →   " + App.update-version : "Sona " + App.version;
+        }
+        Label {
+            x: 17px; y: 45px; width: parent.width - 34px; height: 47px; wrap: word-wrap;
+            font-size: 14px; vertical-alignment: top;
+            color: App.update-failed ? #ff9868 : Theme.dim;
+            text: App.update-busy ? "Загрузка обновления   ·   " + App.update-progress + " %" :
+                App.update-checking ? "Проверяем новые версии на GitHub…" :
+                App.update-status != "" ? App.update-status : root.configured ?
+                "Проверь, есть ли новая версия. Установка начнётся только по нажатию." :
+                "Локальная сборка. Укажи ссылку на публичный репозиторий Sona, которому доверяешь.";
+        }
+        if App.update-busy: Rectangle {
+            x: 17px; y: 77px; width: parent.width - 34px; height: 4px; border-radius: 2px; background: Theme.ink.with-alpha(0.12);
+            Rectangle { x: 0; width: parent.width * App.update-progress / 100; border-radius: 2px; background: Theme.highlight; }
+        }
+    }
+    Label {
+        x: 24px; y: 189px; height: 20px; font-size: 14px; font-weight: 650; color: Theme.ink;
+        text: App.update-pinned ? "Репозиторий этой сборки" : "Источник обновлений на GitHub";
+    }
+    Rectangle {
+        x: 24px; y: 218px; height: 41px; width: parent.width - 48px;
+        background: Theme.ink.with-alpha(0.05); border-radius: 8px; border-width: 1px;
+        border-color: field.has-focus ? Theme.highlight : Theme.outline-color-primary-disabled;
+        clip: true;
+        if !App.update-pinned && App.update-entry == "": Label {
+            x: 12px; text: "https://github.com/owner/Sona"; color: Theme.dim; font-size: 14px; vertical-alignment: center;
+        }
+        field := Field {
+            x: 12px; width: parent.width - 24px; height: parent.height;
+            single-line: true; font-size: 14px; vertical-alignment: center; color: Theme.ink;
+            enabled: !root.locked && !App.update-pinned; text <=> App.update-entry;
+            accepted => { if root.changed-source { App.update-source-save(self.text); } }
+            escape => { App.update-open = false; }
+        }
+    }
+    Label { x: 24px; y: 282px; height: 22px; color: Theme.ink; font-size: 16px; font-weight: 650; text: "Проверять автоматически"; }
+    Label { x: 24px; y: 306px; height: 20px; color: Theme.dim; font-size: 13px; text: "При запуске и каждые 30 минут. Установка с перезапуском."; }
+    Toggle { x: root.width - self.width - 24px; y: 293px; on: App.check-updates; }
+    TouchArea { x: 24px; y: 278px; height: 56px; width: parent.width - 48px; mouse-cursor: pointer;
+        clicked => { App.setting("check-updates"); } }
+    Rectangle { x: 24px; y: 346px; width: parent.width - 48px; height: 1px; background: Theme.ink.with-alpha(0.09); }
+    if root.configured && !root.changed-source: UpdateButton {
+        x: 24px; y: 367px; width: 150px; text: root.available ? "Что нового" : "Все релизы";
+        clicked => { App.update-changes(); }
+    }
+    UpdateButton {
+        x: parent.width - self.width - 24px; y: 367px; width: 256px; primary: true;
+        active: !root.locked && (root.configured || root.changed-source);
+        text: App.update-busy ? "Загрузка…" : App.update-checking ? "Проверяем…" :
+            root.changed-source ? (App.update-entry == "" ? "Отключить источник" : "Сохранить и проверить") :
+            root.available && App.update-can-install ? "Обновить и перезапустить" : "Проверить обновления";
+        clicked => {
+            if root.changed-source { App.update-source-save(App.update-entry); }
+            else if root.available && App.update-can-install { App.update-install(); }
+            else { App.setting("update-check"); }
+        }
+    }
+}

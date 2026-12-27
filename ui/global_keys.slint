@@ -1,0 +1,211 @@
+import { App, T } from "state.slint";
+import { Theme } from "theme.slint";
+import { Label, Toggle } from "widgets.slint";
+
+// Общий выключатель сохраняет выбор действий на обеих вкладках.
+export component HotkeysSwitch inherits Rectangle {
+    in property <color> ink: Theme.controls-color-primary-text-enabled-variant;
+    width: 146px;
+    height: 32px;
+    Label {
+        x: 0;
+        width: parent.width - 42px;
+        text: App.hotkeys-enabled ? T.t("Включены") : T.t("Выключены");
+        font-size: 14px;
+        font-weight: 600;
+        color: root.ink.with-alpha(hit.has-hover ? 1 : 0.85);
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    Toggle { x: parent.width - self.width; y: 6px; on: App.hotkeys-enabled; }
+    hit := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { App.toggle-hotkeys(); }
+    }
+}
+
+export component ActionCheck inherits Rectangle {
+    in property <int> item;
+    in property <color> ink: Theme.controls-color-primary-text-enabled-variant;
+    out property <bool> checked: App.shortcuts-background ? App.background-actions[root.item] : App.local-actions[root.item];
+    width: 28px;
+    height: 26px;
+    Rectangle {
+        width: 17px;
+        height: 17px;
+        x: 0;
+        y: 4px;
+        border-width: 1px;
+        border-radius: 5px;
+        border-color: root.checked ? Theme.highlight : root.ink.with-alpha(hit.has-hover ? 0.9 : 0.4);
+        background: root.checked ? Theme.highlight : root.ink.with-alpha(hit.has-hover ? 0.13 : 0.035);
+        if root.checked: Text {
+            font-family: "Segoe UI Symbol";
+            text: "✓";
+            font-weight: 700;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: #101013;
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { App.select-shortcut(root.item, !root.checked); }
+    }
+}
+
+component Mode inherits Rectangle {
+    in property <bool> background-mode;
+    in property <color> ink;
+    property <bool> selected: App.shortcuts-background == root.background-mode;
+    background: root.ink.with-alpha(root.selected ? 0.13 : hit.has-hover ? 0.06 : 0);
+    border-radius: 8px;
+    Label {
+        text: root.background-mode ? T.t("В других приложениях") : T.t("В Sona");
+        color: root.ink.with-alpha(root.selected ? 1 : 0.68);
+        font-weight: root.selected ? 700 : 500;
+        font-size: 14px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    hit := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            App.shortcut-row = -1;
+            App.shortcut-message = "";
+            App.shortcuts-background = root.background-mode;
+        }
+    }
+}
+
+export component GlobalKeys inherits Rectangle {
+    in property <color> ink: Theme.controls-color-primary-text-enabled-variant;
+    height: 92px;
+    if App.global-hotkeys-supported: Rectangle {
+        x: 0;
+        y: 0;
+        width: 286px;
+        height: 38px;
+        background: root.ink.with-alpha(0.055);
+        border-radius: 10px;
+        Mode { x: 3px; y: 3px; height: 32px; width: 88px; ink: root.ink; }
+        Mode { x: 94px; y: 3px; height: 32px; width: 189px; ink: root.ink; background-mode: true; }
+    }
+    Rectangle {
+        x: App.global-hotkeys-supported ? 302px : 0px;
+        y: 3px;
+        height: 32px;
+        width: 126px;
+        border-radius: 8px;
+        background: root.ink.with-alpha(bulk.has-hover ? 0.13 : 0.055);
+        Label {
+            text: App.any-selected ? T.t("Снять все") : T.t("Выбрать все");
+            font-size: 14px;
+            font-weight: 600;
+            color: root.ink.with-alpha(0.9);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        bulk := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => { App.select-shortcut(-1, !App.any-selected); }
+        }
+    }
+    if App.global-hotkeys-supported: Rectangle {
+        x: parent.width - 218px;
+        y: 0;
+        height: 38px;
+        width: 218px;
+        Label {
+            x: 0;
+            width: parent.width - 44px;
+            text: T.t("Управление в фоне");
+            color: root.ink.with-alpha(hit.has-hover ? 1 : 0.8);
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Toggle { x: parent.width - self.width; y: 9px; on: App.global-hotkeys; }
+        hit := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => { App.toggle-global-hotkeys(); }
+        }
+    }
+    Label {
+        x: 0;
+        y: 46px;
+        width: parent.width;
+        height: 20px;
+        vertical-alignment: center;
+        font-size: 14px;
+        font-weight: 600;
+        overflow: elide;
+        text: App.shortcut-message != "" ? App.shortcut-message :
+            App.shortcut-row >= 0 ? T.t("Нажми клавишу или боковую кнопку мыши. Backspace — убрать, Esc — отменить.") :
+            App.shortcuts-background ? T.t("Выбери ячейку и нажми клавишу, сочетание или боковую кнопку мыши 4 или 5.")
+                : T.t("Выбери ячейку и нажми одну клавишу или боковую кнопку мыши 4 или 5.");
+        color: root.ink;
+    }
+    Label {
+        x: 0;
+        y: 68px;
+        width: parent.width;
+        height: 20px;
+        vertical-alignment: center;
+        overflow: elide;
+        font-size: 13px;
+        color: App.shortcuts-background && App.shortcuts-blocked ? (Theme.dark ? #ffb89a : #aa391d) : root.ink.with-alpha(0.72);
+        text: !App.hotkeys-enabled ? T.t("Все горячие клавиши выключены. Выбор действий и назначения сохранятся.") :
+            !App.any-selected ? T.t("На этой вкладке всё отключено. Отметь нужные действия слева.") :
+            !App.shortcuts-background ? T.t("Отметь нужные действия слева. Клавиши не срабатывают при вводе текста.") :
+            !App.global-hotkeys ? T.t("Управление в фоне выключено. Назначения сохранятся.") :
+            App.shortcuts-blocked ? T.t("Выделенные сочетания недоступны в Windows. Выбери другие клавиши.") :
+            T.t("Другие приложения тоже могут реагировать на боковые кнопки мыши.");
+    }
+}
+
+// Одинаковая сетка для клавиатуры и мыши на обеих вкладках.
+export component ShortcutSlots inherits Rectangle {
+    in property <int> item;
+    in property <color> ink: Theme.controls-color-primary-text-enabled-variant;
+    width: 330px;
+    height: 26px;
+    property <[string]> keys: App.shortcuts-background ? App.background-shortcuts[item].keys : App.shortcuts[item].keys;
+    property <int> count: max(2, root.keys.length);
+    property <bool> extra: root.count > 2 && root.keys[root.count - 1] == "";
+    property <length> pitch: root.extra ? (root.width - 32px) / (root.count - 1) : (root.width + 8px) / root.count;
+    for slot in root.count: Rectangle {
+        property <bool> waiting: App.shortcut-row == root.item && App.shortcut-slot == slot;
+        property <bool> blocked: App.shortcuts-background && App.background-shortcuts[root.item].blocked[slot];
+        property <string> key: root.keys[slot];
+        x: slot * root.pitch;
+        y: 0;
+        height: 26px;
+        width: root.extra && slot == root.count - 1 ? 32px : root.pitch - 8px;
+        border-width: 1px;
+        border-radius: 6px;
+        border-color: self.waiting ? Theme.highlight : self.blocked ? (Theme.dark ? #ffb89a : #aa391d) :
+            root.ink.with-alpha(cell.has-hover ? 0.55 : self.key == "" ? 0.11 : 0.24);
+        background: self.waiting ? Theme.highlight.with-alpha(0.13) : root.ink.with-alpha(cell.has-hover ? 0.1 : self.key == "" ? 0.015 : 0.055);
+        Label {
+            text: parent.waiting ? (parent.width < 136px ? "…" : T.t("Нажми кнопку…")) : parent.key == "" ? "+" : parent.key;
+            font-size: !parent.waiting && parent.key == "" ? 17px : parent.width < 114px ? 12px : 13px;
+            font-weight: 600;
+            color: parent.blocked && !parent.waiting ? (Theme.dark ? #ffb89a : #aa391d) :
+                root.ink.with-alpha(!parent.waiting && parent.key == "" ? 0.48 : 1);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        cell := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => {
+                App.shortcut-message = "";
+                App.shortcut-row = parent.waiting ? -1 : root.item;
+                App.shortcut-slot = slot;
+            }
+        }
+    }
+}

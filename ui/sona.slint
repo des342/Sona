@@ -1,0 +1,350 @@
+// Sona Native — shared controls for sign-in, side bar and settings.
+import { Theme } from "theme.slint";
+import { Wallpaper } from "wallpaper.slint";
+import { App } from "state.slint";
+
+export component SonaLogo inherits Rectangle {
+    in property <bool> collapsed: false;
+    height: 48px;
+    width: collapsed ? 48px : 148px;
+    Path {
+        x: 8px; y: 8px; width: 32px; height: 32px;
+        viewbox-width: 34; viewbox-height: 32;
+        commands: "M0 25L9 6L17 2L8 21Z M8 32L22 4L30 0L16 29Z M21 32L29 15L34 11L29 28Z";
+        fill: Theme.highlight;
+    }
+    if !collapsed: Text {
+        x: 51px; width: 95px; height: 48px;
+        vertical-alignment: center;
+        font-size: 30px; letter-spacing: -1px; font-weight: 800;
+        color: #fff; text: "SONA";
+    }
+}
+
+export component ColorChips inherits Rectangle {
+    height: 60px;
+    for choice[index] in [
+        {title: "Закат", ink: #ff926a, base: #5e3028},
+        {title: "Сирень", ink: #bfabff, base: #3a2f58},
+        {title: "Мята", ink: #68e1b5, base: #193e35},
+        {title: "Океан", ink: #7dbdff, base: #1d3858},
+        {title: "Моно", ink: #f5f5f7, base: #34333a},
+        {title: "Мёд", ink: #ffe352, base: #494222},
+        {title: "Багрянец", ink: #fa304a, base: #51051a}
+    ]: Rectangle {
+        property <bool> selected: Theme.palette == index;
+        width: (root.width - 6 * 8px) / 7;
+        x: index * (self.width + 8px);
+        height: 60px;
+        Rectangle {
+            y: 0px; height: 34px;
+            border-radius: Theme.radius-size-m;
+            background: @linear-gradient(34deg, choice.base 0%, choice.ink 140%);
+            border-width: parent.selected ? 2px : hit.has-hover ? 1px : 0px;
+            border-color: choice.ink;
+            if parent.selected: Path {
+                x: (parent.width - self.width)/2; y: 9px;
+                width: 16px; height: 16px;
+                viewbox-width: 16; viewbox-height: 16;
+                commands: "M2 8 L6 12 L14 4"; stroke: #ffffff; stroke-width: 2px;
+                stroke-line-cap: round;
+            }
+        }
+        Text {
+            y: 40px; height: 18px; width: parent.width;
+            text: choice.title; font-size: 12px; font-weight: 600;
+            color: parent.selected ? choice.ink : #c0bec6;
+            horizontal-alignment: center;
+        }
+        hit := TouchArea {mouse-cursor: pointer; clicked => { App.setting("palette:" + index); }}
+    }
+}
+
+component Dimmer inherits Rectangle {
+    height: 32px;
+    property <bool> ready: Theme.wallpaper-active && !Theme.picture-busy;
+    property <float> fraction: Theme.window-dim / 100;
+    Text {
+        x: 0px; height: parent.height; vertical-alignment: center;
+        text: "Затемнение"; font-size: 14px; font-weight: 600;
+        color: root.ready ? #eeedf3 : #aaa7b0;
+    }
+    Text {
+        x: parent.width - 47px; width: 47px; height: parent.height;
+        horizontal-alignment: right; vertical-alignment: center;
+        text: Theme.window-dim + "%"; font-size: 14px; font-weight: 650;
+        color: root.ready ? #ffffff : #aaa7b0;
+    }
+    scale := Rectangle {
+        x: 112px; width: parent.width - self.x - 56px; height: 32px;
+        accessible-role: slider;
+        accessible-label: "Затемнение фона";
+        accessible-value: Theme.window-dim;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-value-step: 1;
+        accessible-action-increment => { self.adjust(1); }
+        accessible-action-decrement => { self.adjust(-1); }
+        function adjust(step:int) {
+            if root.ready {
+                Theme.window-dim = clamp(Theme.window-dim + step,0,100);
+                App.setting("window-dim:" + Theme.window-dim);
+            }
+        }
+        property <length> travel: self.width - 16px;
+        function preview(px:length) {
+            Theme.window-dim = round(100 * clamp((px - 8px) / self.travel,0,1));
+        }
+        rail := Rectangle {
+            x: 8px; width: scale.travel; height: 5px;
+            border-radius: 2.5px; background: #ffffff29;
+            Rectangle {
+                x: 0px; width: parent.width * root.fraction;
+                border-radius: parent.border-radius;
+                background: root.ready ? Theme.highlight : #ffffff22;
+            }
+        }
+        Rectangle {
+            x: scale.travel * root.fraction; width: 16px; height: 16px; border-radius: 8px;
+            background: !root.ready ? #88858b : drag.pressed ? Theme.highlight : white;
+            border-width: drag.has-hover && root.ready ? 2px : 0px; border-color: Theme.highlight;
+        }
+        drag := TouchArea {
+            mouse-cursor: pointer; enabled: root.ready;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    scale.preview(self.mouse-x);
+                }
+            }
+            moved => { if self.pressed { scale.preview(self.mouse-x); } }
+            // Во время перетаскивания меняется только заливка. Запись настроек при отпускании.
+            changed pressed => { if !self.pressed { App.setting("window-dim:" + Theme.window-dim); } }
+        }
+    }
+}
+
+component PictureEditor inherits Rectangle {
+    height: tab == Theme.window-slot ? 212px : 168px;
+    property <int> tab: Theme.window-slot;
+    property <image> preview: Theme.picture(tab);
+    property <bool> own: Theme.has-picture(tab);
+    property <bool> busy: Theme.picture-busy;
+    property <bool> failed: Theme.picture-error != "";
+    Text {
+        x: 0px; y: 0px; height: 24px; text: "Фон"; color: #faf9fc;
+        font-size: 16px; font-weight: 700; vertical-alignment: center;
+    }
+    Text {
+        y: 1px; height: 23px; x: 65px; width: parent.width - 65px;
+        horizontal-alignment: right; vertical-alignment: center;
+        text: "JPG, PNG, WebP"; font-size: 12px; color: #aba8b3;
+    }
+    HorizontalLayout {
+        x: 0px; y: 34px; width: parent.width; height: 31px; spacing: 4px;
+        for title[i] in ["Всё окно","Общий","Главная","Открытия","Медиатека","Плеер","Вход"]: Rectangle {
+            property <int> slot: i == 0 ? Theme.window-slot : i - 1;
+            min-width: label.preferred-width + 10px;
+            horizontal-stretch: 1;
+            background: slot == root.tab ? Theme.highlight.with-alpha(0.17) : hit.has-hover ? #ffffff18 : #ffffff09;
+            border-radius: Theme.radius-size-m;
+            border-width: slot == root.tab ? 1px : 0px; border-color: Theme.highlight.with-alpha(0.6);
+            label := Text {
+                text: title; color: slot == root.tab ? #fff : #d2d0d8;
+                font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+            }
+            if Theme.has-picture(slot): Rectangle {
+                x: parent.width/2 - 7px; y: parent.height - 4px; width: 14px; height: 2px;
+                background: Theme.highlight; border-radius: 1px;
+            }
+            hit := TouchArea {
+                enabled: !root.busy; mouse-cursor: pointer;
+                clicked => {root.tab = slot; Theme.picture-error = "";}
+            }
+        }
+    }
+    thumb := Rectangle {
+        x: 0px; y: 79px; width: min(212px,parent.width * 0.34); height: 84px;
+        border-radius: Theme.radius-size-m; clip: true;
+        background: @linear-gradient(128deg,Theme.base,Theme.haze);
+        if root.preview.width > 0: Image {
+            width: parent.width; height: parent.height; source: root.preview; image-fit: cover;
+        }
+        if root.tab == Theme.window-slot && root.own: Rectangle {background: Theme.wallpaper-shade;}
+        if root.preview.width == 0: Path {
+            width: 26px; height: 26px; viewbox-width: 24; viewbox-height: 24;
+            commands: "M3 4H21V20H3ZM3 17L9 11L13 15L16 12L21 17M15 8H17";
+            stroke: #ffffffa6; stroke-width: 1.6px; stroke-line-join: round;
+        }
+        Rectangle {border-radius: parent.border-radius; border-width: 1px; border-color: click.has-hover ? Theme.highlight : #ffffff20;}
+        click := TouchArea {enabled: !root.busy; mouse-cursor: pointer; clicked => {Theme.change-picture(root.tab,false);}}
+    }
+    Rectangle {
+        x: thumb.width + 16px; y: 79px; width: parent.width - self.x; height: 84px;
+        Text {
+            x: 0px; y: 0px; height: 40px; width: parent.width;
+            wrap: word-wrap; overflow: elide; vertical-alignment: center;
+            color: root.failed ? #ff9a9f : #cac8d1; font-size: 13px;
+            text: root.busy ? "Подготовка фона…" : root.failed ? Theme.picture-error :
+                root.tab == Theme.window-slot ? "Картинка под всем интерфейсом" :
+                root.tab == 0 ? "Общий фон для баннеров разделов" :
+                root.own ? "У раздела свой фон" : root.preview.width > 0 ? "Используется общий фон" : "Используются цвета темы";
+        }
+        Rectangle {
+            x: 0px; y: 48px; height: 35px; width: 148px;
+            border-radius: Theme.radius-size-m;
+            background: choose.has-hover ? Theme.highlight.brighter(0.1) : Theme.highlight;
+            Text {text: root.own ? "Заменить" : "Выбрать файл"; color: Theme.on-accent; font-weight: 650; font-size: 14px;}
+            choose := TouchArea {enabled: !root.busy; mouse-cursor: pointer; clicked => {Theme.change-picture(root.tab,false);}}
+        }
+        if root.own: Rectangle {
+            x: 158px; y: 48px; height: 35px; width: 92px;
+            border-radius: Theme.radius-size-m;
+            background: reset.has-hover ? #ffffff25 : #ffffff0f;
+            Text {text: "Сбросить"; color: #f0eef2; font-weight: 600; font-size: 13px;}
+            reset := TouchArea {enabled: !root.busy; mouse-cursor: pointer; clicked => {Theme.change-picture(root.tab,true);}}
+        }
+    }
+    if root.tab == Theme.window-slot: Dimmer {x: 0px; y: 177px; width: parent.width;}
+}
+
+export component SonaSettings inherits Rectangle {
+    height: editor.y + editor.height + 58px;
+    border-radius: Theme.radius-size-xl;
+    background: Theme.surface; border-width: 1px; border-color: Theme.line;
+    Text {
+        x: 20px; y: 15px; text: "Оформление Sona"; color: #fff;
+        font-weight: 700; font-size: 19px;
+    }
+    ColorChips { x: 20px; y: 52px; width: parent.width - 40px; }
+    Text {x: 20px; y: 129px; height: 26px; color: #e8e7ed; text: "Акцент"; font-size: 15px; vertical-alignment: center;}
+    for ink[i] in [#ff926a,#ffcf59,#6de0af,#78beff,#beabff,#ff8eb9,#fafafa,#cdfe83,#fa304a]: Rectangle {
+        x: 140px + 36px * i; y: 127px;
+        width: 30px; height: 30px; border-radius: 15px;
+        background: ink;
+        border-width: Theme.highlight == ink ? 2px : hit.has-hover ? 1px : 0px;
+        border-color: #fff;
+        if Theme.highlight == ink: Rectangle {
+            x: 11px; y: 11px; width: 8px; height: 8px; border-radius: 4px; background: #1a1717;
+        }
+        hit := TouchArea {mouse-cursor: pointer; clicked => {App.setting("accent:" + (i + 1));}}
+    }
+    Text {x: 20px; y: 184px; height: 34px; color: #e8e7ed; text: "Скругление"; font-size: 15px; vertical-alignment: center;}
+    for title[i] in ["Прямое","Мягкое","Круглое"]: Rectangle {
+        x: 143px + i*107px; y: 184px;
+        width: 102px; height: 34px;
+        border-radius: i == 0 ? 2px : i == 1 ? 9px : 17px;
+        background: Theme.corner-mode == i ? Theme.highlight : box.has-hover ? #ffffff22 : #ffffff12;
+        Text {text: title; font-weight: 600; font-size: 13px; horizontal-alignment: center;
+            vertical-alignment: center; color: Theme.corner-mode == i ? Theme.on-accent : #eeedf3;}
+        box := TouchArea {mouse-cursor: pointer; clicked => {App.setting("corners:" + i);}}
+    }
+    Rectangle {x: 20px; y: 235px; width: parent.width - 40px; height: 1px; background: Theme.line;}
+    editor := PictureEditor {x: 20px; y: 246px; width: parent.width - 40px;}
+    Text {x: 20px; y: root.height - 37px; color: #adabb2; font-size: 13px; text: "Настройки сохраняются автоматически";}
+    Rectangle {
+        x: parent.width - 188px; y: root.height - 46px; width: 168px; height: 34px;
+        border-radius: Theme.radius-size-m; background: resize.has-hover ? #ffffff22 : #ffffff10;
+        Text {text: App.sona-small ? "Вернуть размер" : "Компактное окно"; font-size: 13px; color: #eeedf3; font-weight: 600;}
+        resize := TouchArea {mouse-cursor: pointer; clicked => {App.setting("size");}}
+    }
+}
+
+component Action inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: true;
+    callback clicked;
+    height: 48px; border-radius: Theme.radius-size-l;
+    background: primary ? hit.has-hover ? Theme.highlight.brighter(0.1) : Theme.highlight : hit.has-hover ? #ffffff24 : #ffffff14;
+    Text { text: root.label; font-size: 15px; font-weight: 650;
+        color: root.primary ? Theme.on-accent : #fff;
+        horizontal-alignment: center; vertical-alignment: center;}
+    hit := TouchArea { mouse-cursor: pointer; clicked => {root.clicked();} }
+}
+
+export component Welcome inherits Rectangle {
+    background: @linear-gradient(115deg,Theme.haze.darker(0.35) 0%,Theme.base 56%);
+    if Theme.wallpaper-active: Wallpaper {
+        Rectangle { background: @linear-gradient(100deg,#08080b10 0%, #08080b99 58%, #08080b77 100%); }
+    }
+    TouchArea {}
+    property <length> side: min(460px, min(root.height - 185px, root.width * 0.39));
+    property <length> gap: min(95px, root.width * 0.075);
+    property <length> area: min(420px, root.width * 0.39);
+    property <length> left: (self.width - side - area - gap) / 2;
+    SonaLogo { x: root.left - 7px; y: max(29px, (root.height - root.side)/2 - 88px); }
+    Rectangle {
+        x: root.left; y: (root.height - root.side)/2;
+        width: root.side; height: root.side;
+        border-radius: Theme.radius-size-xxl;
+        background: Theme.surface;
+        clip: true;
+        if Theme.welcome-picture.width > 0: Image {
+            source: Theme.welcome-picture; image-fit: cover; width: parent.width; height: parent.height;
+        }
+        if Theme.welcome-picture.width == 0: Rectangle {
+            background: @linear-gradient(145deg,Theme.haze 0%,Theme.surface 85%);
+            for i in 23: Rectangle {
+                x: parent.width * (0.112 + 0.034 * i); y: parent.height * 0.43 - self.height / 2;
+                width: parent.width * 0.016; height: parent.height * (0.05 + abs(sin(29deg * i)) * 0.45 * sin(8deg * i));
+                border-radius: 2px; background: Theme.highlight.with-alpha(0.82);
+            }
+        }
+        Rectangle { background: @linear-gradient(180deg, #00000000 52%, #100d0b38 72%, #100d0be8 100%); }
+        Rectangle {
+            y: parent.height - 93px; x: 26px; height: 65px; width: parent.width - 52px;
+            Text { x: 0px; y: 3px; color: white; font-size: 25px; font-weight: 700; text: "Afterglow"; }
+            Text { x: 0px; y: 39px; color: #e1dee2; font-size: 14px; text: App.demo-error ? "Устройство звука недоступно" : "Sona Originals   ·   1:00"; }
+            Rectangle {
+                x: parent.width - 55px; y: 5px; width: 54px; height: 54px; border-radius: 27px;
+                background: play.has-hover ? Theme.highlight : white;
+                Path {
+                    x: 15px; y: 15px; width: 24px; height: 24px; viewbox-width: 24; viewbox-height: 24; fill: #171316;
+                    commands: App.demo-playing ? "M5 4H10V20H5Z M14 4H19V20H14Z" : "M6 3L21 12L6 21Z";
+                }
+                play := TouchArea {mouse-cursor: pointer;clicked => {App.setting("demo");}}
+            }
+        }
+    }
+    right := Rectangle {
+        x: root.left + root.side + root.gap; width: root.area;
+        height: 398px; y: (root.height - self.height)/2;
+        Text { x: 0px; y: 0px; height: 51px; width: parent.width; vertical-alignment: center; horizontal-alignment: TextHorizontalAlignment.left; text: "Вход в Sona"; font-size: root.area < 390px ? 34px : 39px; letter-spacing: -1px; font-weight: 800; color: white; }
+        Text { x: 0px; y: 64px; horizontal-alignment: TextHorizontalAlignment.left; width: parent.width; height: 55px; wrap: word-wrap;
+            color: #c6c3ca; font-size: 16px;
+            text: App.login-requested ? "Введите код на ya.ru/device и подтвердите вход в своём аккаунте Яндекса."
+                : "Войдите с Яндекс Плюсом, чтобы слушать треки, плейлисты и Мою волну."; }
+        if !App.login-requested: Rectangle {
+            y: 143px; height: 100px;
+            Action { x: 0px; y: 0px; label: "Войти по коду"; width: parent.width; clicked => {App.login-start();} }
+            Text {x: 0px; y: 69px; color: #b7b3b9; font-size: 14px; text: "Пароль вводится только на сайте Яндекса.";}
+        }
+        if App.login-requested: Rectangle {
+            y: 124px; height: 134px;
+            Rectangle {
+                x: 0px; y: 0px; width: parent.width; height: 69px; background: Theme.surface; border-radius: Theme.radius-size-l;
+                Text { text: App.login-error != "" ? App.login-error : App.login-code == "" ? "Получаем код…" : App.login-code;
+                    color: App.login-error != "" ? #ffb9a2 : Theme.highlight;
+                    font-size: App.login-error != "" ? 13px : App.login-code == "" ? 16px : 33px;
+                    font-weight: 700; wrap: word-wrap; overflow: elide; width: parent.width - 20px;
+                    height: 65px; horizontal-alignment: center; vertical-alignment: center;
+                }
+            }
+            if App.login-code != "": Action {
+                x: 0px; y: 83px; width: parent.width * 0.55; label: "Перейти на Яндекс"; clicked => {App.login-open();}
+            }
+            if App.login-code != "": Action {
+                y: 83px; x: parent.width * 0.55 + 10px; width: parent.width * 0.45 - 10px;
+                label: "Копировать код"; primary: false; clicked => {App.login-copy();}
+            }
+            if App.login-error != "": Action {
+                x: 0px; y: 83px; width: parent.width; label: "Получить новый код"; clicked => {App.login-start();}
+            }
+        }
+        Rectangle {y: 286px; height: 1px; background: #ffffff19;}
+        Text {x: 0px; y: 305px; text: "Тема плеера"; font-weight: 650; color: #f9f8fa; font-size: 15px;}
+        ColorChips {y: 340px; width: parent.width;}
+    }
+    Text { x: root.left; y: min(root.height - 38px, (root.height + root.side) / 2 + 47px); text: "Sona Native   /   неофициальный клиент на базе yamusic-rs";
+        font-size: 13px; color: #aaa7af; }
+}
+

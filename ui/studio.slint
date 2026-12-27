@@ -1,0 +1,99 @@
+// Общие элементы Sona. Геометрия и акценты следуют выбранной палитре.
+import { Theme } from "theme.slint";
+
+export component Mark inherits Rectangle {
+    width: 14px; height: 19px;
+    Path {
+        viewbox-width: 14; viewbox-height: 19; width: parent.width; height: parent.height;
+        commands: "M0 16L6 2H10L4 16ZM6 18L11 7H14L9 18Z"; fill: Theme.emph;
+    }
+}
+
+export component Ridges inherits Rectangle {
+    in property <int> shape;
+    in property <color> ink: Theme.highlight;
+    clip: true;
+    for k in 18: Path {
+        x: k * parent.width * 0.008 - parent.width * 0.08;
+        y: parent.height * (0.18 + k * 0.027);
+        width: parent.width * 1.15; height: parent.height * 0.82;
+        viewbox-width: 400; viewbox-height: 100;
+        commands: root.shape == 0 ? "M-5 95Q100 88 159 32T265 26T420 -15"
+            : root.shape == 1 ? "M-5 50C82 113 128 -49 213 25S354 64 420 -27"
+            : "M-5 110L120 37L198 64L309 -4L403 28";
+        stroke: root.ink.with-alpha(0.82 - k * 0.035); stroke-width: 1.15px;
+    }
+}
+
+// Рисунок справа остаётся за пределами надписей даже в узком окне.
+export component Backdrop inherits Rectangle {
+    in property <int> shape;
+    in property <bool> library-art;
+    in property <color> tint: Theme.haze;
+    border-radius: Theme.radius-size-xl; clip: true;
+    background: Theme.wallpaper-active ? @linear-gradient(100deg, #09090cb0, #09090c13) :
+        @linear-gradient(104deg, Theme.tile 0%, Theme.tile 26%, root.tint.mix(Theme.tile,0.42) 100%);
+    if root.library-art && Theme.library-picture.width > 0: Image {
+        x: parent.width - self.width; y: 0px; width: parent.width;
+        height: parent.height; source: Theme.library-picture; image-fit: cover;
+        Rectangle {background: @linear-gradient(90deg, Theme.tile 0%, Theme.tile.with-alpha(root.height > 180px ? 0.81 : 0.45) 42%, #00000011 86%);}
+    }
+    if !Theme.wallpaper-active && (!root.library-art || Theme.library-picture.width == 0): Rectangle {
+        x: parent.width - self.width; width: min(680px, parent.width * 0.65); height: parent.height;
+        Rectangle {
+            x: parent.width * 0.6; y: -parent.height * 0.5;
+            width: parent.height * 1.62; height: self.width; border-radius: self.width/2;
+            background: @linear-gradient(150deg, Theme.highlight.with-alpha(0.54) 0%, Theme.haze.with-alpha(0.12) 76%);
+        }
+        Ridges {shape: root.shape;}
+        Rectangle {background: @linear-gradient(90deg, Theme.tile 0%, Theme.tile.with-alpha(0.6) 25%, Theme.tile.with-alpha(0) 88%);}
+    }
+    Rectangle {border-radius: root.border-radius; border-width: 1px; border-color: Theme.line;}
+}
+
+export component Chapter inherits Rectangle {
+    in property <string> title;
+    in property <int> shape;
+    in property <length> reserve: 0px;
+    in property <bool> library-art;
+    height: 82px;
+    Backdrop {shape: root.shape; library-art: root.library-art;}
+    Mark {x: 22px; width: 18px; height: 24px;}
+    Text {
+        x: 54px; width: max(0px, parent.width - 72px - root.reserve); height: parent.height;
+        text: root.title; vertical-alignment: center; overflow: elide;
+        font-size: min(parent.height * 0.41, 34px); font-weight: 800; letter-spacing: -0.8px; color: Theme.ink;
+    }
+}
+
+export component LibraryArt inherits Rectangle {
+    in property <bool> history;
+    border-radius: Theme.radius-size-m; clip: true;
+    background: @linear-gradient(140deg, Theme.highlight.with-alpha(history ? 0.10 : 0.27) 0%, Theme.haze 93%);
+    Path {
+        width: parent.width * 0.58; height: self.width;
+        viewbox-width: 32; viewbox-height: 32;
+        commands: root.history ? "M5 10A13 13 0 1 1 4 21M3 4V12H11M16 8V17L22 20" :
+            "M16 28L3 15L2 9L6 4L12 4L16 8L20 4L26 4L30 9L29 15Z";
+        stroke: root.history ? #eeeeef : Theme.highlight; stroke-width: max(1.7px, parent.width * 0.04);
+        stroke-line-cap: round; fill: root.history ? transparent : Theme.highlight;
+    }
+    if !root.history: Path {
+        width: parent.width * 0.58; height: self.width; viewbox-width: 32; viewbox-height: 32;
+        commands: "M24 0L13 17L18 16L9 34L22 13L17 14Z"; fill: Theme.haze;
+    }
+}
+
+export component StartIcon inherits Rectangle {
+    in property <bool> hot;
+    in property <bool> solid;
+    width: 34px; height: 34px;
+    border-radius: self.width / 2;
+    background: solid || hot ? Theme.highlight : #18171bdf;
+    border-width: solid || hot ? 0px : 1px; border-color: #ffffff47;
+    Path {
+        x: (parent.width - self.width)/2 + 1px; width: parent.width * 0.38; height: self.width;
+        viewbox-width: 14; viewbox-height: 14; commands: "M2 0L14 7L2 14Z";
+        fill: root.solid || root.hot ? Theme.on-accent : white;
+    }
+}

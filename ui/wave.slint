@@ -1,0 +1,174 @@
+// Меню станции и настройки рекомендаций на главной странице.
+import { Theme } from "theme.slint";
+import { Icons, Icon, Cover, ScrollBar, Label } from "widgets.slint";
+import { T, App } from "state.slint";
+import { WaveOption } from "models.slint";
+
+// Пункт меню волны (`VibeContextButton_menuItem`): поля 8 сверху и снизу, 12 по бокам, значок 20,
+// между значком и подписью 12. У «Нравится» после лайка подпись и значок светлее
+// (`menuItem_active`).
+component VibeMenuItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> active;
+    callback clicked;
+    property <brush> ink: root.active || ta.has-hover ? #ffffffe6 : #ffffff80;
+    height: 36px;
+    border-radius: Theme.radius-size-m;
+    background: ta.has-hover ? #ffffff14 : transparent;
+    animate background { duration: App.motion ? 150ms : 0ms; }
+    HorizontalLayout {
+        padding-left: Theme.spacer-size-m;
+        padding-right: Theme.spacer-size-m;
+        spacing: Theme.spacer-size-m;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: Theme.icon-size-xxs; colorize: root.ink; }
+        }
+        Label {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: Theme.font-size-label-m;
+            font-weight: 500;
+            color: root.ink;
+            animate color { duration: App.motion ? 150ms : 0ms; }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Меню волны под челкой (`VibeContextButton_menu`): по ширине пунктов, поля 10 сверху и снизу,
+// 8 по бокам, фон — чёрный на 70%.
+export component VibeMenu inherits Rectangle {
+    width: col.preferred-width;
+    height: col.preferred-height;
+    border-radius: Theme.radius-size-xl;
+    background: #101015f7;
+    TouchArea { }
+    col := VerticalLayout {
+        padding-top: Theme.spacer-size-s;
+        padding-bottom: Theme.spacer-size-s;
+        padding-left: Theme.spacer-size-xs;
+        padding-right: Theme.spacer-size-xs;
+        VibeMenuItem {
+            text: App.wave-pinned ? T.t("Открепить") : T.t("Закрепить");
+            icon: App.wave-pinned ? Icons.m-unpin : Icons.m-pin;
+            clicked => { App.wave-menu-action("pin"); }
+        }
+        VibeMenuItem {
+            text: T.t("Нравится");
+            icon: App.wave-liked ? Icons.m-liked : Icons.m-like;
+            active: App.wave-liked;
+            clicked => { App.wave-menu-action("like"); }
+        }
+        if App.wave-share: VibeMenuItem {
+            text: T.t("Поделиться");
+            icon: Icons.m-share;
+            clicked => { App.wave-menu-action("share"); }
+        }
+    }
+}
+
+component TuneChip inherits Rectangle {
+    in property <WaveOption> option;
+    callback clicked;
+    height: 36px;
+    border-radius: self.height / 2;
+    background: root.option.selected ? #ffffff : ta.has-hover ? #ffffff26 : #ffffff14;
+    HorizontalLayout {
+        padding-left: root.option.image.width > 0 ? 6px : 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        if root.option.image.width > 0: Cover {
+            width: 24px;
+            height: 24px;
+            y: 6px;
+            radius: 12px;
+            source: root.option.image;
+        }
+        Label {
+            text: root.option.name;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: Theme.font-size-label-m;
+            font-weight: 500;
+            color: root.option.selected ? #000000 : #ffffffe6;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component WaveTune inherits Rectangle {
+    in property <length> limit: 100000px;
+    property <length> pad: 20px;
+    property <length> cell: (self.width - 2 * self.pad - 8px) / 2;
+    width: 410px;
+    height: min(68px + self.groups-h, self.limit);
+    clip: true;
+    property <length> groups-h: self.rows-before(App.wave-settings.length);
+    pure function rows-before(n: int) -> length {
+        // У групп разное число вариантов, поэтому высота считается по каждой.
+        (n > 0 ? self.group-h(0) : 0) + (n > 1 ? self.group-h(1) : 0) + (n > 2 ? self.group-h(2) : 0) + (n > 3 ? self.group-h(3) : 0)
+    }
+    pure function group-h(g: int) -> length {
+        28px + ceil(App.wave-settings[g].options.length / 2) * 44px + 12px
+    }
+    border-radius: 16px;
+    background: Theme.background-color-primary-enabled-popover;
+    border-width: 1px;
+    border-color: Theme.outline-color-primary-disabled;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 1px;
+    drop-shadow-color: #0000007a;
+    TouchArea { }
+    Label {
+        x: root.pad;
+        y: 20px;
+        text: T.t("Настроить Мою волну");
+        font-family: "Segoe UI";
+        font-size: Theme.font-size-headline-xs;
+        font-weight: 700;
+        color: Theme.controls-color-primary-text-enabled-variant;
+    }
+    flick := Flickable {
+        mouse-drag-pan-enabled: false;
+        y: 64px;
+        height: root.height - 64px;
+        content-height: root.groups-h + 4px;
+        for group[g] in App.wave-settings: Rectangle {
+            x: root.pad;
+            y: root.rows-before(g);
+            width: root.width - 2 * root.pad;
+            height: root.group-h(g);
+            Label {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                text: group.name;
+                horizontal-alignment: left;
+                font-size: Theme.font-size-label-s;
+                color: Theme.controls-color-primary-text-enabled;
+            }
+            for option[o] in group.options: TuneChip {
+                x: mod(o, 2) * (root.cell + 8px);
+                y: 28px + floor(o / 2) * 44px;
+                width: root.cell;
+                option: option;
+                clicked => { App.tune-wave(g, o); }
+            }
+        }
+    }
+    if flick.content-height > flick.height: ScrollBar {
+        remember: false;
+        y: flick.y;
+        height: flick.height;
+        content-y <=> flick.content-y;
+        content-height: flick.content-height;
+    }
+}

@@ -1,0 +1,261 @@
+// Sona Native — навигация, быстрый доступ к закреплённому и профилю.
+import { Theme } from "theme.slint";
+import { Icons, Icon, Cover, Field, NavArrows } from "widgets.slint";
+import { T, App } from "state.slint";
+import { Page } from "models.slint";
+
+component Link inherits Rectangle {
+    in property <string> glyph;
+    in property <string> title;
+    in property <Page> dest;
+    in property <bool> likes;
+    in property <bool> active: likes ? App.page == Page.list && App.list-kind == "likes" : App.page == dest;
+    in property <length> link-h;
+    height: link-h;
+    border-radius: Theme.radius-size-m;
+    background: @linear-gradient(105deg, (active ? Theme.emph.with-alpha(0.21) : hit.has-hover ? Theme.line : transparent) 0%, (active ? Theme.emph.with-alpha(0.04) : transparent) 100%);
+    if active: Rectangle {
+        x: 1px; width: 3px; height: parent.height * 0.64; background: Theme.emph;
+    }
+    if active && !App.nav-collapsed: Path {
+        x: parent.width - 22px; width: 13px; height: 16px;
+        viewbox-width: 13; viewbox-height: 16; commands: "M0 15L6 2H9L3 15ZM6 15L10 6H13L9 15Z"; fill: Theme.emph;
+    }
+    Path {
+        x: App.nav-collapsed ? (parent.width - self.width)/2 : 15px; width: 21px; height: 21px;
+        viewbox-width: 24; viewbox-height: 24;
+        commands: root.glyph; stroke-width: 1.8px; stroke-line-cap: round;
+        stroke: root.active ? Theme.emph : hit.has-hover ? Theme.ink : Theme.dim;
+    }
+    if !App.nav-collapsed: Text {
+        x: 44px; width: parent.width - (active ? 66px : 48px); text: root.title; overflow: elide;
+        font-size: 14px; font-weight: active ? 700 : 500;
+        color: active ? Theme.ink : hit.has-hover ? Theme.ink : Theme.dim;
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if root.likes { App.open-likes(); } else { App.navigate(root.dest); }
+        }
+    }
+    property <bool> tip-hot: App.nav-collapsed && hit.has-hover;
+    changed tip-hot => {
+        if tip-hot {
+            App.tip = root.title;
+            App.tip-x = self.absolute-position.x + self.width + 8px;
+            App.tip-y = self.absolute-position.y + self.height / 2;
+            App.tip-above = false;
+        } else if App.tip == root.title { App.tip = ""; }
+    }
+}
+
+component GroupLabel inherits Rectangle {
+    in property <string> label;
+    height: 30px;
+    if !App.nav-collapsed: Text {
+        x: 14px; text: root.label; font-size: 10px; font-weight: 700;
+        letter-spacing: 1.7px; color: Theme.dim;
+    }
+    if App.nav-collapsed: Rectangle {width: 25px; height: 1px; background: Theme.line;}
+}
+
+export component Navbar inherits Rectangle {
+    property <bool> c: App.nav-collapsed;
+    property <length> link-h: clamp((root.height - 270px)/8, 32px, 45px);
+    background: Theme.wallpaper-active ? Theme.side.with-alpha(0.67) : Theme.side;
+    Rectangle {x: parent.width - 1px; width: 1px; background: Theme.line;}
+    Rectangle {
+        x: 0px; y: 0px; width: parent.width; height: 74px;
+        Path {
+            x: c ? 18px : 24px; width: 36px; height: 35px;
+            viewbox-width: 36; viewbox-height: 35;
+            commands: "M0 25L9 6L17 2L8 21Z M8 33L22 4L30 0L16 29Z M21 32L29 15L36 11L29 28Z";
+            fill: Theme.emph;
+        }
+        if !c: Text {
+            x: 67px; text: "SONA"; color: Theme.ink; font-size: 26px; font-weight: 900; letter-spacing: -0.8px;
+        }
+        TouchArea {mouse-cursor: pointer; clicked => { App.navigate(Page.wave); }}
+    }
+    Rectangle {
+        x: parent.width - 31px; y: c ? 50px : 23px; height: 28px; width: 25px;
+        border-radius: Theme.radius-size-s;
+        background: collapse.has-hover ? Theme.line : transparent;
+        Icon {size: 18px; source: c ? Icons.arrow-right-small : Icons.arrow-left-small; colorize: Theme.dim;}
+        collapse := TouchArea { mouse-cursor: pointer; clicked => { App.toggle-navbar(); } }
+    }
+    nav-links := VerticalLayout {
+        x: 12px; y: 78px; width: parent.width - 24px; height: self.preferred-height; spacing: 2px;
+        Link {link-h: root.link-h; title: "Главная"; dest: Page.wave; glyph: "M3 10L12 3L21 10V21H15V14H9V21H3Z";}
+        if !App.hide-nav-trends: Link {link-h: root.link-h; title: "Открытия"; dest: Page.trends; glyph: "M3 17L10 10L14 14L21 6M14 6H21V13";}
+        GroupLabel {label: "МЕДИАТЕКА";}
+        Link {link-h: root.link-h; title: "Коллекция"; dest: Page.collection; glyph: "M4 4V20M9 4V20M14 5L20 20";}
+        Link {link-h: root.link-h; title: "Мне нравится"; dest: Page.list; likes: true; glyph: "M12 21L4 13C-2 6 6 0 12 7C18 0 26 6 20 13Z";}
+        Link {link-h: root.link-h; title: "Исполнители"; dest: Page.artists; glyph: "M12 13A5 5 0 1 0 12 3A5 5 0 1 0 12 13M4 21C4 13 20 13 20 21";}
+        Link {link-h: root.link-h; title: "История"; dest: Page.history; glyph: "M3 10A9 9 0 1 1 4 17M3 4V10H9M12 7V12L16 14";}
+    }
+    if App.pins.length > 0 && pins.height >= 32px: GroupLabel {
+        x: 12px; y: nav-links.y + nav-links.height + 4px; width: root.width - 24px; label: "ЗАКРЕПЛЕНО";
+    }
+    pins := Flickable {
+        mouse-drag-pan-enabled: false;
+        x: 0;
+        y: nav-links.y + nav-links.height + 34px;
+        width: parent.width;
+        height: max(0px, parent.height - self.y - 74px);
+        content-height: App.pins.length * 56px;
+        for pin[i] in App.pins: Rectangle {
+            x: 10px;
+            y: i * 56px;
+            width: pins.width - 20px;
+            height: 56px;
+            border-radius: Theme.radius-size-m;
+            background: pin-ta.has-hover || more-ta.has-hover ? Theme.controls-color-secondary-default-enabled : transparent;
+            animate background { duration: App.motion ? Theme.duration-transition : 0ms; easing: ease; }
+            Cover {
+                x: 8px;
+                width: 36px;
+                height: 36px;
+                source: pin.cover;
+                round: pin.round;
+                radius: Theme.radius-size-xs;
+            }
+            if !c: VerticalLayout {
+                x: 55px;
+                width: max(0px, parent.width - self.x - 42px);
+                alignment: center;
+                Text {
+                    text: pin.title;
+                    overflow: elide;
+                    font-size: Theme.font-size-label-s;
+                    font-weight: 500;
+                    color: Theme.controls-color-primary-text-enabled-variant;
+                }
+                Text {
+                    text: pin.subtitle;
+                    overflow: elide;
+                    font-size: Theme.font-size-label-s;
+                    font-weight: 500;
+                    color: Theme.controls-color-primary-text-enabled;
+                }
+            }
+            pin-ta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { App.open-pin(i); }
+            }
+            property <bool> tip-hot: c && pin-ta.has-hover;
+            changed tip-hot => {
+                if self.tip-hot {
+                    App.tip = pin.title;
+                    App.tip-x = self.absolute-position.x + self.width + 8px;
+                    App.tip-y = self.absolute-position.y + self.height / 2;
+                    App.tip-above = false;
+                } else if App.tip == pin.title {
+                    App.tip = "";
+                }
+            }
+            Icon {
+                x: parent.width - 32px;
+                size: 20px;
+                source: Icons.more-small;
+                visible: !c && (pin-ta.has-hover || more-ta.has-hover);
+                colorize: more-ta.has-hover ? Theme.controls-color-primary-text-enabled-variant : Theme.controls-color-primary-text-enabled;
+            }
+            more-ta := TouchArea {
+                x: parent.width - 40px;
+                width: 36px;
+                height: 36px;
+                enabled: !c;
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { App.open-pin-menu(i, self.absolute-position.x + self.width / 2, self.absolute-position.y + self.height); }
+            }
+        }
+    }
+
+
+    profile := Rectangle {
+        x: 12px; y: parent.height - 66px; width: parent.width - 24px; height: 56px;
+        background: profile-ta.has-hover ? Theme.line : Theme.tile; border-radius: Theme.radius-size-m;
+        Cover {x: c ? 6px : 10px; width: 36px; height: 36px; round: true; source: App.avatar;}
+        if !c: Text {x: 57px; y: 8px; width: parent.width - 74px; text: App.login; overflow: elide; font-size: 14px; font-weight: 600; color: Theme.ink;}
+        if !c: Text {x: 57px; y: 29px; text: App.plus ? "Плюс" : "Профиль"; font-size: 12px; font-weight: 600; color: Theme.emph;}
+        if !c: Icon {x: parent.width - 19px; size: 16px; source: Icons.arrow-down; colorize: Theme.dim;}
+        profile-ta := TouchArea {mouse-cursor: pointer; clicked => {App.account-open = !App.account-open;}}
+    }
+}
+
+export component TopBar inherits Rectangle {
+    property <bool> searching: App.page == Page.search;
+    changed searching => { if root.searching {query.focus();} }
+    property <bool> arrows: true;
+    TouchArea {
+        property <bool> dragging;
+        moved => {
+            if self.pressed && !self.dragging && (abs(self.mouse-x - self.pressed-x) >= 4px || abs(self.mouse-y - self.pressed-y) >= 4px) {
+                dragging = true; App.drag-window();
+            }
+        }
+        changed pressed => {if !self.pressed {dragging = false;}}
+        double-clicked => {App.toggle-maximize();}
+    }
+    if root.arrows: NavArrows { x: 0px; y: (parent.height - 32px)/2; }
+    Rectangle {
+        x: root.arrows ? 88px : 0px; height: 40px; width: min(558px, parent.width - self.x - 201px);
+        background: Theme.tile; border-radius: Theme.radius-size-m;
+        border-width: 1px; border-color: root.searching ? Theme.emph : hit.has-hover ? Theme.dim : Theme.line;
+        if !root.searching && parent.width > 330px: Rectangle {
+            x: parent.width - 63px; width: 52px; height: 23px; border-width: 1px; border-color: Theme.line; border-radius: 4px;
+            Text {text: "Ctrl  F"; font-family: "Consolas"; font-size: 12px; color: Theme.dim;}
+        }
+        Icon {x: 13px; size: 20px; source: Icons.nav-search; colorize: Theme.dim;}
+        if !root.searching || App.search-text == "": Text {
+            x: 44px; width: parent.width - (!root.searching && parent.width > 330px ? 112px : 54px); text: parent.width < 285px ? "Поиск музыки" : "Трек, исполнитель или альбом";
+            font-size: 14px; overflow: elide; color: Theme.dim;
+        }
+        hit := TouchArea {
+            mouse-cursor: text;
+            clicked => {
+                if !root.searching {App.navigate(Page.search);}
+                query.focus();
+            }
+        }
+        query := Field {
+            visible: root.searching;
+            property <int> focus-id: App.search-focus;
+            changed focus-id => { if root.searching { query.focus(); query.select-all(); } }
+            changed visible => { if !self.visible && self.has-focus {self.clear-focus();} }
+            x: 44px; width: parent.width - 82px; height: 40px;
+            text <=> App.search-text;
+            color: Theme.ink; font-size: 15px; vertical-alignment: center;
+            edited => {App.search-edited(self.text);}
+            escape => {self.clear-focus();}
+        }
+        if root.searching && App.search-text != "": Rectangle {
+            x: parent.width - 37px; width: 34px; height: 34px;
+            Icon {size: 18px; source: Icons.close-small; colorize: Theme.dim;}
+            TouchArea {mouse-cursor: pointer; clicked => {App.search-text = ""; App.search-edited("");}}
+        }
+    }
+    Rectangle {
+        x: parent.width - 184px; width: 134px; height: 39px;
+        background: customize.has-hover ? Theme.line : Theme.tile;
+        border-width: 1px; border-color: Theme.line; border-radius: Theme.radius-size-l;
+        Path {
+            x: 13px; width: 18px; height: 18px; viewbox-width: 24; viewbox-height: 24;
+            commands: "M3 7H7M12 7H21M3 17H13M18 17H21M12 7A2.5 2.5 0 1 1 7 7A2.5 2.5 0 1 1 12 7M18 17A2.5 2.5 0 1 1 13 17A2.5 2.5 0 1 1 18 17";
+            stroke: Theme.emph; stroke-width: 2px; stroke-line-cap: round;
+        }
+        Text {x: 40px; text: "Оформление"; color: Theme.ink; font-weight: 500; font-size: 13px;}
+        customize := TouchArea {mouse-cursor: pointer; clicked => {App.sona-colors = !App.sona-colors;}}
+    }
+    Rectangle {
+        x: parent.width - 40px; width: 40px; height: 39px;
+        border-radius: Theme.radius-size-l; background: gear.has-hover ? Theme.line : transparent;
+        Path {
+            width: 22px; height: 22px; viewbox-width: 24; viewbox-height: 24;
+            commands: "M10 2H14L15 5L17 6L20 5L22 9L20 11V13L22 15L20 19L17 18L15 19L14 22H10L9 19L7 18L4 19L2 15L4 13V11L2 9L4 5L7 6L9 5ZM15.5 12A3.5 3.5 0 1 1 8.5 12A3.5 3.5 0 1 1 15.5 12";
+            stroke-width: 1.65px; stroke: App.page == Page.settings ? Theme.emph : gear.has-hover ? Theme.ink : Theme.dim;
+        }
+        gear := TouchArea {mouse-cursor: pointer; clicked => {App.account-action("settings");}}
+    }
+}
