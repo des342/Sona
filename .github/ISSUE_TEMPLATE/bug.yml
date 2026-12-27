@@ -1,0 +1,37 @@
+name: Сообщить об ошибке
+description: Что случилось в плеере и как это повторить на тестовых данных
+title: "[Ошибка] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Форма публичная. Не прикладывайте токены, коды входа, профиль, журналы целиком и скриншоты с личными данными.
+        При возможной утечке данных или доступе к аккаунту используйте [инструкцию по безопасности](https://github.com/andreykozlovskiy25-gif/Sona/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Версия Sona и Windows
+      placeholder: Sona 1.2.3, Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      description: Какие действия в плеере приводят к ошибке?
+      placeholder: "1. Открываю настройки...\n2. Включаю..."
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Что произошло и чего вы ожидали
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Перед отправкой
+      options:
+        - label: Я проверил текст и вложения. В них нет личных данных, ключей и кодов входа.
+          required: true

@@ -1,0 +1,20 @@
+name: Предложить улучшение
+description: Расскажите, что сделало бы прослушивание удобнее
+title: "[Идея] "
+body:
+  - type: markdown
+    attributes:
+      value: Форма публичная. Не публикуйте данные профиля, журналы и коды входа.
+  - type: textarea
+    id: scenario
+    attributes:
+      label: В какой ситуации нужна эта функция?
+      placeholder: Например, во время игры я хочу…
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Как это могло бы работать?
+    validations:
+      required: true

@@ -76,6 +76,7 @@ pub struct Config {
     refresh_sealed: Option<String>,
     /// Токен открытым текстом: старый формат или Linux без связки ключей. Как только спрятать есть
     /// куда, при запуске переносится туда.
+    #[cfg_attr(windows, serde(skip_serializing))]
     #[serde(rename = "token", skip_serializing_if = "Option::is_none")]
     token_plain: Option<String>,
     /// Unix-время, когда токен истечёт.
@@ -307,7 +308,7 @@ impl Config {
         if c.token.is_none() && c.token_sealed.is_some() {
             log("сохранённый токен не прочитался (другая учётная запись, связка ключей заперта или в ней нет записи?) — нужно войти заново");
         }
-        if let Some(plain) = c.token_plain.clone().filter(|t| !t.trim().is_empty()) {
+        if let Some(plain) = c.token_plain.take().filter(|t| !t.trim().is_empty()) {
             if c.token.is_none() {
                 c.token = Some(plain.trim().to_string());
             }
@@ -354,7 +355,12 @@ impl Config {
             disk.refresh_sealed = (sec.seal)("refresh", t);
         }
         // Спрятать некуда (Linux без связки ключей) — открытым текстом, в файле только для владельца.
-        disk.token_plain = if disk.token_sealed.is_none() { self.token.clone() } else { None };
+        // В Windows при сбое DPAPI оставляем токен только в памяти до выхода.
+        disk.token_plain = if cfg!(target_os = "linux") && disk.token_sealed.is_none() {
+            self.token.clone()
+        } else {
+            None
+        };
         if let Ok(s) = serde_json::to_string_pretty(&disk) {
             let path = dir().join("config.json");
             let tmp = dir().join("config.json.tmp");
@@ -478,4 +484,18 @@ fn performance_roundtrip_and_caps() {
     let saved: Config = serde_json::from_value(serde_json::to_value(cfg).unwrap()).unwrap();
     assert_eq!(saved.performance.effective_fps(), 15);
     assert_eq!(saved.performance.fps,60);
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_never_writes_plain_credentials() {
+    // Старый профиль можно прочитать, но его открытый токен нельзя записать обратно.
+    let mut profile = Config::parse(r#"{"token":"test-legacy-value"}"#).unwrap();
+    assert_eq!(profile.token_plain.as_deref(), Some("test-legacy-value"));
+    profile.token = Some("test-access-value".into());
+    profile.refresh_token = Some("test-refresh-value".into());
+    let json = serde_json::to_string(&profile).unwrap();
+    assert!(!json.contains("test-legacy-value"));
+    assert!(!json.contains("test-access-value"));
+    assert!(!json.contains("test-refresh-value"));
 }

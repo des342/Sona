@@ -18,3 +18,26 @@
 .idea/
 Thumbs.db
 .DS_Store
+
+# Локальные настройки, журналы и ключи
+/config.json.*
+/device
+/cache/
+/logs/
+*.dmp
+*.pfx
+*.p12
+*.pem
+*.key
+*.kdbx
+*.sqlite*
+*.har
+*.session
+*.token
+credentials.json
+secrets.json
+/.ssh/
+/.netrc
+/.npmrc
+/.cargo/credentials*
+/.gh-token
