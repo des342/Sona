@@ -158,11 +158,24 @@ export component ClassicLyrics inherits Dialog {
             y: 12px;
             width: flick.width - 24px;
             alignment: start;
-            ClassicLabel {
-                text: Dialogs.lyrics-loading ? T.t("Загрузка") : Dialogs.lyrics-text != "" ? Dialogs.lyrics-text : T.t("Для этого трека текста пока нет");
+            if Dialogs.lyrics-loading || Dialogs.lyrics-lines.length == 0: ClassicLabel {
+                text: Dialogs.lyrics-loading ? T.t("Загрузка") : T.t("Для этого трека текста пока нет");
                 wrap: word-wrap;
                 font-size: 14px;
                 color: Classic.fg;
+            }
+            for line in Dialogs.lyrics-lines: ClassicLabel {
+                property <bool> seekable: !Dialogs.lyrics-loading && line.text != "" && App.can-seek-lyric(Dialogs.lyrics-track-id, line.time);
+                selectable: !self.seekable;
+                text: line.text == "" ? " " : line.text;
+                wrap: word-wrap;
+                font-size: 14px;
+                color: self.seekable && hit.has-hover ? Classic.indicator : Classic.fg;
+                hit := TouchArea {
+                    enabled: parent.seekable;
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { App.seek-lyric(Dialogs.lyrics-track-id, line.time); }
+                }
             }
             if !Dialogs.lyrics-loading && Dialogs.lyrics-writers != "": ClassicLabel {
                 text: "\n" + T.t("Авторы: ") + Dialogs.lyrics-writers;
@@ -170,7 +183,7 @@ export component ClassicLyrics inherits Dialog {
                 font-size: 12px;
                 color: Classic.sub;
             }
-            if !Dialogs.lyrics-loading && Dialogs.lyrics-text != "": HorizontalLayout {
+            if !Dialogs.lyrics-loading && Dialogs.lyrics-lines.length > 0: HorizontalLayout {
                 padding-top: 19px;
                 padding-bottom: 19px;
                 alignment: start;

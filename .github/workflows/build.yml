@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Версия, например 1.3.0. Оставь пустой для следующего патча"
+        description: "Версия, например 1.0.1. Оставь пустой для следующего патча"
         type: string
         required: false
       notes:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'push' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: (github.event_name == 'push' && github.event.deleted == false) || (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     outputs:
       version: ${{ steps.version.outputs.value }}
       sha256: ${{ steps.digest.outputs.value }}
@@ -54,7 +54,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUESTED: ${{ inputs.version }}
         run: |
-          $published = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          # Не учитывать пробный выпуск до перехода на 1.0.0. ID однозначно задаёт старый релиз.
+          $published = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false and .id != 499954397) | .tag_name')
           if ($LASTEXITCODE -ne 0) { throw 'Cannot get the release list.' }
           $requested = $env:REQUESTED
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $requested = $env:GITHUB_REF_NAME }
@@ -76,9 +77,9 @@ jobs:
 
       - name: Проверить обновление и откат
         run: |
-          cargo +stable test --locked --profile fast -p yamusic-core --lib -- update:: config::windows_never_writes_plain_credentials
+          cargo +stable test --locked --profile fast -p yamusic-core --lib -- update:: config::windows_never_writes_plain_credentials api::types::tests::lrc api::types::tests::repeated_lrc
           if ($LASTEXITCODE -ne 0) { throw 'Release metadata tests failed.' }
-          cargo +stable test --locked --profile fast --bin yamusic-rs -- platform::update:: --test-threads=1
+          cargo +stable test --locked --profile fast --bin yamusic-rs -- platform::update:: gui::fullscreen::tests:: --test-threads=1
           if ($LASTEXITCODE -ne 0) { throw 'Update installation tests failed.' }
 
       - name: Вычислить SHA-256

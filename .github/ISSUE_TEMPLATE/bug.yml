@@ -6,12 +6,12 @@ body:
     attributes:
       value: |
         Форма публичная. Не прикладывайте токены, коды входа, профиль, журналы целиком и скриншоты с личными данными.
-        При возможной утечке данных или доступе к аккаунту используйте [инструкцию по безопасности](https://github.com/andreykozlovskiy25-gif/Sona/blob/main/SECURITY.md).
+        При возможной утечке данных или доступе к аккаунту используйте [инструкцию по безопасности](https://github.com/des342/Sona/blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:
       label: Версия Sona и Windows
-      placeholder: Sona 1.2.3, Windows 11 x64
+      placeholder: Sona 1.0.0, Windows 11 x64
     validations:
       required: true
   - type: textarea

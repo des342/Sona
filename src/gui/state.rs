@@ -140,7 +140,6 @@ pub(super) struct LyricsState {
     pub is_static: bool,
     pub target: i32,
     pub wheel_timer: Option<Timer>,
-    pub mouse_timer: Option<Timer>,
 }
 
 impl Default for LyricsState {
@@ -152,7 +151,6 @@ impl Default for LyricsState {
             is_static: false,
             target: -1,
             wheel_timer: None,
-            mouse_timer: None,
         }
     }
 }

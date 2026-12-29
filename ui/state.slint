@@ -279,7 +279,12 @@ export global App {
     in property <string> queue-header;
     in property <string> queue-title;
     in property <[TrackItem]> queue;
+    in property <string> current-song-id;
+    in property <string> lyrics-track-id;
     in property <[LyricLine]> lyrics;
+    public pure function can-seek-lyric(track: string, seconds: float) -> bool {
+        return track != "" && track == current-song-id && !loading && seconds >= 0 && seconds < duration;
+    }
     in property <int> lyric-current: -1;
     in property <bool> lyrics-loading;
     in property <string> lyrics-writers;
@@ -293,10 +298,7 @@ export global App {
     in property <bool> lyrics-scrolled;
     // Растёт при смене текста: лента возвращается к началу.
     in property <int> lyrics-epoch;
-    // Мышь двигалась: строки выше текущей видны 3 с.
-    in property <bool> lyrics-upper;
     callback lyrics-wheel();
-    callback lyrics-mouse();
 
     // Всплывающие окна: меню трека и громкость.
     in-out property <bool> menu-open;
@@ -459,8 +461,9 @@ export global App {
     in property <string> track-card-album;
     in property <string> track-card-album-sub;
     in property <image> track-card-album-cover;
-    in property <[string]> track-card-lyrics;
-    in property <[string]> track-card-lyrics-preview;
+    in property <string> track-card-id;
+    in property <[LyricLine]> track-card-lyrics;
+    in property <[LyricLine]> track-card-lyrics-preview;
     in property <[TrackItem]> track-card-similar;
     callback track-card-action(string);
     callback track-card-menu(length, length);
@@ -574,7 +577,7 @@ export global App {
     callback list-trailer();
     callback list-download();
     callback artist-trailer();
-    callback seek-lyric(int);
+    callback seek-lyric(string, float);
 
     callback search-edited(string);
     callback open-search-tracks();
@@ -676,7 +679,8 @@ export global Dialogs {
     in-out property <bool> lyrics-open;
     in property <string> lyrics-title;
     in property <string> lyrics-artists;
-    in property <string> lyrics-text;
+    in property <string> lyrics-track-id;
+    in property <[LyricLine]> lyrics-lines;
     in property <string> lyrics-writers;
     in property <image> lyrics-cover;
     in property <bool> lyrics-loading;

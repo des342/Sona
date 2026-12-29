@@ -35,7 +35,8 @@ impl Ctx {
         let title = if t.version.is_empty() { t.title.clone() } else { format!("{} ({})", t.title, t.version) };
         d.set_lyrics_title(title.into());
         d.set_lyrics_artists(t.artists.clone().into());
-        d.set_lyrics_text(SharedString::new());
+        d.set_lyrics_track_id(t.id.clone().into());
+        d.set_lyrics_lines(ModelRc::default());
         d.set_lyrics_writers(SharedString::new());
         d.set_lyrics_width(0.0);
         d.set_lyrics_cover(Image::default());
@@ -66,13 +67,9 @@ impl Ctx {
         d.set_lyrics_loading(data.is_none());
         let Some(Ok(data)) = data else { return };
         let Data::Lyrics(l) = &*data else { return };
-        let text = if l.synced.is_empty() {
-            l.text.join("\n")
-        } else {
-            l.synced.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
-        };
-        d.set_lyrics_width(text.lines().map(|line| super::text_width(line, false)).fold(0.0, f32::max));
-        d.set_lyrics_text(text.trim().into());
+        let rows = super::super::fullscreen::text_rows(l);
+        d.set_lyrics_width(rows.iter().map(|line| super::text_width(line.text.as_str(), false)).fold(0.0, f32::max));
+        d.set_lyrics_lines(ModelRc::from(Rc::new(slint::VecModel::from(rows))));
         d.set_lyrics_writers(l.writers.clone().into());
     }
 

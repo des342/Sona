@@ -177,6 +177,7 @@ impl Ctx {
         }
         let Some(t) = s.track.filter(|_| started) else {
             self.st.borrow_mut().track_id = None;
+            app.set_current_song_id(SharedString::new());
             app.set_title(SharedString::new());
             app.set_artists(SharedString::new());
             #[cfg(windows)]
@@ -189,6 +190,7 @@ impl Ctx {
         let changed = self.st.borrow().track_id.as_deref() != Some(t.id.as_str());
         if changed {
             self.st.borrow_mut().track_id = Some(t.id.clone());
+            app.set_current_song_id(t.id.clone().into());
             app.set_title(t.title.clone().into());
             app.set_artists(t.artists.clone().into());
             let names: Vec<SharedString> = if t.artist_list.iter().all(|a| a.id.is_empty()) {

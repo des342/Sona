@@ -337,32 +337,25 @@ component LyricRow inherits Rectangle {
     in property <bool> clickable;
     in property <float> fade: 1;
     callback clicked;
-    height: text == "" ? 0 : label.preferred-height;
+    height: text == "" ? 0 : label.preferred-height + 16px;
     // Прозрачность через цвет текста: opacity на элементе с детьми рисуется отдельным
     // слоем во всю область отрисовки, и в программном Skia каждая строка стоит кадр.
-    property <float> alpha: shade;
+    property <float> alpha: clickable && hit.has-hover ? 1 : shade;
     animate alpha { duration: App.motion ? 300ms : 0ms; easing: ease-out; }
-    property <float> grow: active ? 1 : 0;
-    animate grow { duration: App.motion ? 300ms : 0ms; easing: ease-out; }
-    Rectangle {
-        x: parent.width * 0.1;
-        width: parent.width * 0.8;
-        height: label.preferred-height;
-        transform-scale: 1 + root.grow * 0.2;
-        label := Label {
-            // Масштабируем кэш снаружи, чтобы промежуточные размеры не создавали новые глифы.
-            cache-rendering-hint: App.motion && root.grow > 0 && root.grow < 1;
-            width: parent.width;
-            text: root.text;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            font-family: "Segoe UI";
-            font-size: root.font-size;
-            font-weight: 700;
-            color: #e6e6e6.with-alpha(root.alpha * root.fade);
-        }
+    label := Label {
+        selectable: !root.clickable;
+        x: parent.width * 0.06;
+        width: parent.width * 0.88;
+        height: self.preferred-height;
+        text: root.text;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        font-family: "Segoe UI";
+        font-size: root.font-size;
+        font-weight: 700;
+        color: (root.active || (root.clickable && hit.has-hover) ? #ffffff : #e6e6e6).with-alpha(root.alpha * root.fade);
     }
-    TouchArea {
+    hit := TouchArea {
         enabled: root.clickable;
         mouse-cursor: root.clickable ? MouseCursor.pointer : MouseCursor.default;
         clicked => { root.clicked(); }
@@ -431,7 +424,7 @@ component SyncLyrics inherits Rectangle {
         width: root.width;
         // Высота — по содержимому: без неё лента равна окну и прокрутка вниз упирается в него.
         height: self.preferred-height;
-        spacing: 32px;
+        spacing: 12px;
         // Отсчёт: точки до первой строки, за 3 с до неё — цифры.
         VerticalLayout {
             padding-bottom: root.window-width * 0.0523;
@@ -455,19 +448,13 @@ component SyncLyrics inherits Rectangle {
             font-size: root.font;
             fade: root.appear;
             active: i == root.cur;
-            clickable: root.scrolled;
-            shade: root.scrolled ? 1
-                : i == root.cur ? 1
-                : root.cur >= 0 && i == root.cur + 1 ? 0.3
-                : root.cur >= 0 && i > root.cur ? 0.1
-                : (root.state == 0 || root.state == 1) && i == 0 ? 0.3
-                : root.state == 0 || root.state == 1 ? 0.1
-                : root.state == 3 && i == App.lyrics.length - 1 ? 0.1
-                : App.lyrics-upper ? 0.1 : 0;
+            clickable: !App.lyrics-loading && App.can-seek-lyric(App.lyrics-track-id, l.time);
+            shade: l.time < 0 ? 0.88 : i == root.cur ? 1
+                : root.scrolled ? 0.78 : root.cur >= 0 && abs(i - root.cur) == 1 ? 0.65 : 0.44;
             init => { if self.target { root.row-y = self.y; } }
             changed target => { if self.target { root.row-y = self.y; } }
             changed y => { if self.target { root.row-y = self.y; } }
-            clicked => { App.seek-lyric(i); }
+            clicked => { App.seek-lyric(App.lyrics-track-id, l.time); }
         }
         VerticalLayout {
             padding-top: root.window-width * 0.0625;
@@ -490,31 +477,17 @@ component SyncLyrics inherits Rectangle {
         }
     }
 
-    // Затухание сверху и снизу цветом плеера, 5rem.
-    Rectangle {
-        y: 0;
-        height: 80px;
-        cache-rendering-hint: App.motion;
-        background: @linear-gradient(180deg, App.tint 0%, App.tint.transparentize(1) 100%);
-    }
-    Rectangle {
-        y: parent.height - 80px;
-        height: 80px;
-        cache-rendering-hint: App.motion;
-        background: @linear-gradient(0deg, App.tint 0%, App.tint.transparentize(1) 100%);
-    }
-
 }
 
 export component FullscreenPlayer inherits Rectangle {
-    background: @linear-gradient(120deg, #09080bfF 0%, Theme.haze.mix(#09080b,0.55) 54%, #0c0b10 100%);
+    background: App.fs-mode == 2 ? #0c0b10 : @linear-gradient(120deg, #09080bfF 0%, Theme.haze.mix(#09080b,0.55) 54%, #0c0b10 100%);
     if Theme.wallpaper-active && Theme.player-picture.width == 0: Wallpaper { }
     if Theme.player-picture.width > 0: Image {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
         source: Theme.player-picture; image-fit: cover; opacity: root.side ? 0.46 : 0.65;
     }
     Rectangle {background: @linear-gradient(90deg, #08080a11 0%,#08080a55 50%,#08080abd 100%);}
-    if !Theme.wallpaper-active && Theme.player-picture.width == 0: Ridges {x: 0px; y: root.height*0.19; height: root.height*0.55; width: root.width; opacity: 0.22;}
+    if App.fs-mode != 2 && !Theme.wallpaper-active && Theme.player-picture.width == 0: Ridges {x: 0px; y: root.height*0.19; height: root.height*0.55; width: root.width; opacity: 0.22;}
     property <bool> side: App.fs-mode != 0;
     property <length> py: (self.height - 566px) / 2;
 
@@ -527,12 +500,6 @@ export component FullscreenPlayer inherits Rectangle {
             }
             reject
         }
-    }
-
-    // Движение мыши показывает строки текста выше текущей.
-    TouchArea {
-        changed mouse-x => { if App.fs-mode == 2 { App.lyrics-mouse(); } }
-        changed mouse-y => { if App.fs-mode == 2 { App.lyrics-mouse(); } }
     }
 
     Poster {

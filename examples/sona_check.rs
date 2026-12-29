@@ -182,7 +182,7 @@ fn main() -> Result<(), slint::PlatformError> {
         app.set_background_any(true);
         app.set_global_hotkeys(true);
         snap(Page::Settings,"settings");
-        app.set_version("1.2.2".into());
+        app.set_version("1.0.0".into());
         app.set_update_open(true);
         snap(Page::Settings,"update-source");
         let input = std::rc::Rc::new(RefCell::new(String::new()));
@@ -193,7 +193,7 @@ fn main() -> Result<(), slint::PlatformError> {
         assert_eq!(&*input.borrow(),"https://github.com/example/Sona");
         app.set_update_source("https://github.com/example/Sona".into());
         app.set_update_pinned(true);
-        app.set_update_version("1.2.3".into());
+        app.set_update_version("1.0.1".into());
         app.set_update_can_install(true);
         app.set_update_status("Доступна новая версия. Перед установкой сохрани изменения.".into());
         let installed = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -399,6 +399,46 @@ fn main() -> Result<(), slint::PlatformError> {
         assert_eq!(&*actions.borrow(), &["pause","next"]);
         assert_eq!(app.get_fs_mode(),0);
         println!("PASS Fullscreen play, next and queue");
+        let seeks = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let log = seeks.clone();
+        app.on_seek_lyric(move |id, time| log.borrow_mut().push((id.to_string(), time)));
+        app.set_current_song_id("test-song".into());
+        app.set_lyrics_track_id("test-song".into());
+        app.set_lyrics_loading(false);
+        app.set_lyric_state(2);
+        app.set_lyric_target(2);
+        app.set_lyric_current(2);
+        app.set_fs_mode(2);
+        let rows: Vec<_> = (0..8).map(|i| LyricLine {
+            text: format!("Строка {}", i+1).into(),
+            time: [0., 12.25, 36., 48.75, 58., 71., 90., 115.][i],
+        }).collect();
+        app.set_lyrics(rows.as_slice().into());
+        app.set_tint(slint::Color::from_rgb_u8(255, 0, 255));
+        tick();
+        snap(Page::Wave,"lyrics");
+        // Third line starts at 40% of the viewport. Click forward/backward before scrolling.
+        press(855., 394.);
+        press(855., 251.);
+        println!("Lyrics click results: {:?}", seeks.borrow());
+        assert_eq!(&*seeks.borrow(), &[("test-song".to_string(),48.75), ("test-song".to_string(),12.25)]);
+        app.set_current_song_id("different-song".into());
+        press(855.,394.);
+        app.set_current_song_id("test-song".into());
+        app.set_lyrics_scrolled(true);
+        tick();
+        snap(Page::Wave,"lyrics-scroll");
+        press(855.,405.);
+        assert_eq!(seeks.borrow().len(),3);
+        assert_eq!(seeks.borrow()[2].1,0.);
+        let plain=rows.into_iter().map(|row| LyricLine {text:row.text,time:-1.}).collect::<Vec<_>>();
+        app.set_lyrics(plain.as_slice().into());
+        tick();
+        press(855.,405.);
+        assert_eq!(seeks.borrow().len(),3);
+        app.set_lyrics_scrolled(false);
+        app.set_tint(slint::Color::from_rgb_u8(18,18,18));
+        println!("PASS Timed lyrics before/after scrolling, zero, stale track and unsynced text");
         win.dispatch_event(WindowEvent::PointerExited);
         app.set_fullscreen(false);
         app.set_fs_mode(0);

@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use slint::{ComponentHandle, Image, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Image, ModelRc, VecModel};
 use yamusic_core::api::{target, Track};
 use yamusic_core::data::net_store::{Data, ListData};
 use yamusic_core::fmt::tracks_word;
@@ -26,6 +26,7 @@ impl Ctx {
         app.set_track_card_title(title.into());
         app.set_track_card_artists(t.artists.clone().into());
         app.set_track_card_liked(self.player.is_liked(&t.id));
+        app.set_track_card_id(t.id.clone().into());
         app.set_track_card_lyrics(ModelRc::default());
         app.set_track_card_lyrics_preview(ModelRc::default());
         app.set_track_card_similar(ModelRc::default());
@@ -69,12 +70,8 @@ impl Ctx {
                     let ui = c.ui();
                     let app = ui.global::<App>();
                     if let Some(l) = lyrics {
-                        let lines: Vec<SharedString> = if l.text.is_empty() {
-                            l.synced.iter().map(|s| s.text.as_str()).filter(|s| !s.is_empty()).map(SharedString::from).collect()
-                        } else {
-                            l.text.iter().map(|s| SharedString::from(s.as_str())).collect()
-                        };
-                        let preview: Vec<SharedString> = lines.iter().take(4).cloned().collect();
+                        let lines = super::fullscreen::text_rows(&l);
+                        let preview: Vec<_> = lines.iter().take(4).cloned().collect();
                         app.set_track_card_lyrics_preview(ModelRc::from(Rc::new(VecModel::from(preview))));
                         app.set_track_card_lyrics(ModelRc::from(Rc::new(VecModel::from(lines))));
                     }

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 use yamusic_core::data::net_store::Data;
-use yamusic_core::player::Cmd;
+use yamusic_core::api::{Lyrics, SyncLine};
 
 use super::{with_ctx, App, Ctx, LyricLine};
 
@@ -71,6 +71,7 @@ impl Ctx {
                     ),
                     _ => (Vec::new(), String::new(), String::new(), false),
                 };
+                app.set_lyrics_track_id(t.id.clone().into());
                 app.set_lyrics_writers(writers.into());
                 app.set_lyrics_source(source.into());
                 app.set_lyrics(ModelRc::from(Rc::new(VecModel::from(
@@ -100,6 +101,7 @@ impl Ctx {
         }
         let ui = self.ui();
         let app = ui.global::<App>();
+        app.set_lyrics_track_id(Default::default());
         app.set_lyrics(ModelRc::default());
         app.set_lyric_current(-1);
         app.set_lyric_target(-1);
@@ -132,7 +134,7 @@ impl Ctx {
         let active = if (start > 0.0 && pos < start) || end.is_some_and(|e| pos > e) {
             None
         } else {
-            st.lyrics.lines.iter().position(|l| pos >= l.from && l.to.is_none_or(|to| to >= pos))
+            active_line(&st.lyrics.lines, pos)
         };
         if let Some(i) = active {
             st.lyrics.target = i as i32;
@@ -150,7 +152,6 @@ impl Ctx {
     pub(super) fn lyrics_wheel(self: &Rc<Self>) {
         let ui = self.ui();
         let app = ui.global::<App>();
-        app.set_lyrics_upper(false);
         app.set_lyrics_scrolled(true);
         if self.st.borrow().lyrics.is_static {
             return;
@@ -165,43 +166,51 @@ impl Ctx {
         self.st.borrow_mut().lyrics.wheel_timer = Some(t);
     }
 
-    /// Мышь двигалась: на 3 с видны строки выше текущей.
-    pub(super) fn lyrics_mouse(self: &Rc<Self>) {
-        let ui = self.ui();
-        let app = ui.global::<App>();
-        if app.get_lyrics_scrolled() {
-            return;
-        }
-        app.set_lyrics_upper(true);
-        if let Some(t) = &self.st.borrow().lyrics.mouse_timer {
-            t.restart();
-            return;
-        }
-        let w = self.ui.clone();
-        let t = Timer::default();
-        t.start(TimerMode::SingleShot, Duration::from_secs(3), move || {
-            if let Some(ui) = w.upgrade() {
-                ui.global::<App>().set_lyrics_upper(false);
-            }
-        });
-        self.st.borrow_mut().lyrics.mouse_timer = Some(t);
+}
+
+fn active_line(lines: &[SyncLine], position: f32) -> Option<usize> {
+    let i = lines.partition_point(|line| line.from <= position).checked_sub(1)?;
+    lines[i].to.is_none_or(|until| position < until).then_some(i)
+}
+
+pub(super) fn text_rows(lyrics: &Lyrics) -> Vec<LyricLine> {
+    if lyrics.synced.is_empty() {
+        lyrics.text.iter().map(|text| LyricLine { text: text.as_str().into(), time: -1.0 }).collect()
+    } else {
+        lyrics.synced.iter().filter(|l| !l.text.is_empty())
+            .map(|l| LyricLine { text: l.text.as_str().into(), time: l.from }).collect()
     }
 }
 
 /// Привязать колбэки полноэкранного плеера и прокрутки текста.
 pub(super) fn bind(app: &App) {
     app.on_open_fullscreen(|m| with_ctx(|c| c.open_fullscreen(m)));
-    app.on_seek_lyric(|i| {
-        with_ctx(|c| {
-            let t = c.st.borrow().lyrics.lines.get(i.max(0) as usize).map(|l| l.from);
-            if let Some(t) = t.filter(|t| *t >= 0.0) {
-                c.player.send(Cmd::Seek(t + 0.01));
-                c.st.borrow_mut().lyrics.wheel_timer = None;
-                c.ui().global::<App>().set_lyrics_scrolled(false);
-                c.update_lyric_current(t + 0.01);
-            }
-        })
-    });
+    app.on_seek_lyric(|track, seconds| with_ctx(|c| {
+        let Some(position) = c.player.seek_lyric(track.as_str(), seconds) else { return };
+        let ui = c.ui();
+        let app = ui.global::<App>();
+        app.set_position(position);
+        if app.get_lyrics_track_id() == track {
+            c.st.borrow_mut().lyrics.wheel_timer = None;
+            app.set_lyrics_scrolled(false);
+            c.update_lyric_current(position);
+        }
+    }));
     app.on_lyrics_wheel(|| with_ctx(|c| c.lyrics_wheel()));
-    app.on_lyrics_mouse(|| with_ctx(|c| c.lyrics_mouse()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_boundary_selects_new_line_and_gaps_are_inactive() {
+        let lines = [(0.0, Some(1.75)), (1.75, Some(3.0)), (4.0, None)]
+            .map(|(from, to)| SyncLine { from, to, text: String::new() });
+        assert_eq!(active_line(&lines, 0.0), Some(0));
+        assert_eq!(active_line(&lines, 1.75), Some(1));
+        assert_eq!(active_line(&lines, 3.2), None);
+        assert_eq!(active_line(&lines, 4.0), Some(2));
+        assert_eq!(active_line(&[], 0.0), None);
+    }
 }

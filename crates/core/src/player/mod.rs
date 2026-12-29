@@ -244,7 +244,23 @@ impl Player {
 
     /// Сразу запоминаем выбранное время, иначе бегунок на миг вернётся к старой позиции.
     pub fn seek(&self, seconds: f32) -> Option<f32> {
+        self.seek_checked(seconds, None)
+    }
+
+    /// Проверяем трек и отправляем запрос под одной блокировкой, как при перемотке по шкале.
+    pub fn seek_lyric(&self, track_id: &str, seconds: f32) -> Option<f32> {
+        self.seek_checked(seconds, Some(track_id))
+    }
+
+    fn seek_checked(&self, seconds: f32, expected: Option<&str>) -> Option<f32> {
         let mut s = self.shared.lock().unwrap();
+        if let Some(id) = expected {
+            if id.is_empty() || seconds < 0.0 || seconds >= s.duration
+                || s.track.as_ref().map(|t| t.id.as_str()) != Some(id)
+            {
+                return None;
+            }
+        }
         if !seconds.is_finite() || s.loading || s.track.is_none() || s.duration <= 0.0 {
             return None;
         }

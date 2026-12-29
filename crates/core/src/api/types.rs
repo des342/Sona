@@ -1109,7 +1109,7 @@ pub(super) fn results<T>(v: &Value, key: &str, f: fn(&Value) -> Option<T>) -> Ve
         .unwrap_or_default()
 }
 
-/// LRC как у оригинала: берётся первая метка строки, конец строки — метка следующей.
+/// Метки LRC задают начало строки. Повторы и интервалы вписываем в общую шкалу.
 pub(super) fn parse_lrc(text: &str) -> Vec<SyncLine> {
     fn stamp(line: &str) -> Option<(f32, &str)> {
         let rest = line.trim_start().strip_prefix('[')?;
@@ -1117,9 +1117,20 @@ pub(super) fn parse_lrc(text: &str) -> Vec<SyncLine> {
         let (m, sec) = rest[..end].split_once(':')?;
         let m: f32 = if m.is_empty() { 0.0 } else { m.parse().ok()? };
         let sec: f32 = if sec.is_empty() { 0.0 } else { sec.parse().ok()? };
-        Some((m * 60.0 + sec, &rest[end + 1..]))
+        let t = m * 60.0 + sec;
+        (m >= 0.0 && sec >= 0.0 && t.is_finite()).then_some((t, &rest[end + 1..]))
     }
-    let tagged: Vec<(f32, &str)> = text.lines().filter_map(stamp).collect();
+    let mut tagged = Vec::new();
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        let Some((first, mut rest)) = stamp(line) else { continue };
+        let mut times = vec![first];
+        while let Some((time, next)) = stamp(rest) {
+            times.push(time);
+            rest = next;
+        }
+        tagged.extend(times.into_iter().map(|time| (time, rest)));
+    }
+    tagged.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut out = Vec::new();
     for (i, (from, rest)) in tagged.iter().enumerate() {
         if rest.is_empty() {
@@ -1164,6 +1175,14 @@ mod tests {
             assert_eq!(album.label, "Label");
             assert_eq!(album.label_id.map(NonZeroU64::get), expected);
         }
+    }
+
+    #[test]
+    fn repeated_lrc_lines_have_individual_timestamps() {
+        let rows = parse_lrc("[00:08.50][00:00.00]A\n[00:04.25]B\n[00:NaN]C\n[-1:00]D");
+        assert_eq!(rows.iter().map(|s| s.from).collect::<Vec<_>>(), [0., 4.25, 8.5]);
+        assert_eq!(rows[0].text, rows[2].text);
+        assert_eq!(rows[1].to, Some(8.5));
     }
 
     #[test]

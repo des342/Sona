@@ -134,12 +134,19 @@ export component TrackCard inherits Rectangle {
                 spacing: Theme.spacer-size-m;
                 Heading { text: T.t("Текст"); }
                 for line[i] in root.full-lyrics ? App.track-card-lyrics : App.track-card-lyrics-preview: Label {
-                    text: line;
+                    property <bool> seekable: line.text != "" && App.can-seek-lyric(App.track-card-id, line.time);
+                    text: line.text;
+                    selectable: !self.seekable;
                     wrap: word-wrap;
                     font-size: Theme.font-size-label-l;
                     font-weight: 500;
-                    // Как у оригинала, начало текста гаснет книзу.
-                    color: root.full-lyrics || i < 2 ? Theme.controls-color-primary-text-enabled-variant : Theme.controls-color-primary-text-enabled;
+                    color: self.seekable && row-hit.has-hover ? Theme.emph
+                        : root.full-lyrics || i < 2 ? Theme.controls-color-primary-text-enabled-variant : Theme.controls-color-primary-text-enabled;
+                    row-hit := TouchArea {
+                        enabled: parent.seekable;
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { App.seek-lyric(App.track-card-id, line.time); }
+                    }
                 }
                 if !root.full-lyrics && App.track-card-lyrics.length > 4: Label {
                     text: T.t("Читать полностью");
